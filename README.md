@@ -24,7 +24,7 @@ First admin login: `node --env-file=.env.development.local scripts/create-admin.
 | `npm run build` | The same build as on Vercel. |
 | `npm audit` | Known security problems in packages. |
 
-Vercel publishes every commit on `main`, but only if its author is the owner of the Vercel account.
+Vercel publishes every commit on `main`, but only if its author is the owner of the Vercel account. That person's GitHub account must also be linked in Vercel, under Account Settings, Authentication.
 
 ## Where things are
 | Folder | Contents |
