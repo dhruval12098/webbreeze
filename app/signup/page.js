@@ -1,8 +1,11 @@
 'use client'
 
+import Photo from '@/components/common/Photo'
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/context/AuthContext'
+import { PASSWORD_HINT, passwordProblem } from '@/app/lib/password-rules'
 import GoogleLoginButton from '@/components/common/GoogleLoginButton'
 
 export default function SignupPage() {
@@ -23,9 +26,9 @@ export default function SignupPage() {
     setLoading(true)
     setError('')
 
-    // Validate password match
-    if (password !== confirmPassword) {
-      setError('Passwords do not match')
+    const problem = passwordProblem(password, { email }) || (password !== confirmPassword && 'Passwords do not match')
+    if (problem) {
+      setError(problem)
       setLoading(false)
       return
     }
@@ -42,8 +45,7 @@ export default function SignupPage() {
       const data = await response.json()
 
       if (data.success) {
-        // Store the token and user data using the auth context
-        login(data.user, data.token, data.expiresAt)
+        login(data.user)
         
         // Redirect to profile or home page
         router.push('/profile')
@@ -66,10 +68,7 @@ export default function SignupPage() {
         <div className="w-full lg:w-1/2 px-2 lg:px-6">
           <div className="h-full rounded-3xl relative overflow-hidden">
             {/* Background Image */}
-            <img 
-              src="/image/image2.jpg" 
-              alt="Homestay background"
-              className="absolute inset-0 w-full h-full object-cover"
+            <Photo src="/image/image2.jpg" sizes="(min-width: 1024px) 560px, 92vw" loading="eager"
             />
             
             {/* Gradient overlay - transparent top to dark bottom */}
@@ -78,7 +77,7 @@ export default function SignupPage() {
             {/* Content */}
             <div className="relative h-full p-8 md:p-12 flex flex-col justify-between">
               {/* Decorative icon */}
-              <div className="text-white text-4xl md:text-5xl">✽</div>
+              <div aria-hidden className="text-white text-4xl md:text-5xl">✽</div>
               
               {/* Bottom text */}
               <div className="text-white">
@@ -96,7 +95,7 @@ export default function SignupPage() {
           <div className="w-full max-w-md">
             {/* Back Button */}
             <button 
-              onClick={() => window.location.href = '/'}
+              onClick={() => router.push('/')}
               className="flex items-center gap-2 text-[#173A00] hover:text-[#594B00] mb-6 md:mb-8 transition-colors"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -106,7 +105,7 @@ export default function SignupPage() {
             </button>
 
             {/* Logo/Icon */}
-            <div className="text-[#594B00] text-4xl mb-4 md:mb-6">✽</div>
+            <div aria-hidden className="text-[#594B00] text-4xl mb-4 md:mb-6">✽</div>
             
             {/* Heading */}
             <h1 className="text-3xl md:text-4xl font-bold text-[#173A00] mb-2 md:mb-3">
@@ -120,18 +119,23 @@ export default function SignupPage() {
 
             {/* Error message */}
             {error && (
-              <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-lg">
+              <div role="alert" className="mb-4 p-3 bg-red-100 text-red-800 rounded-lg">
                 {error}
               </div>
             )}
 
+            <form onSubmit={handleSignup}>
             {/* Name Input */}
             <div className="mb-5 md:mb-6">
-              <label className="block text-sm font-semibold text-[#173A00] mb-2">
+              <label htmlFor="name" className="block text-sm font-semibold text-[#173A00] mb-2">
                 Full Name
               </label>
               <input
                 type="text"
+                id="name"
+                autoComplete="name"
+                maxLength={100}
+                required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your full name"
@@ -141,11 +145,14 @@ export default function SignupPage() {
 
             {/* Email Input */}
             <div className="mb-5 md:mb-6">
-              <label className="block text-sm font-semibold text-[#173A00] mb-2">
+              <label htmlFor="email" className="block text-sm font-semibold text-[#173A00] mb-2">
                 Email Address
               </label>
               <input
                 type="email"
+                id="email"
+                autoComplete="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="your@email.com"
@@ -155,12 +162,16 @@ export default function SignupPage() {
 
             {/* Password Input */}
             <div className="mb-5 md:mb-6">
-              <label className="block text-sm font-semibold text-[#173A00] mb-2">
+              <label htmlFor="password" className="block text-sm font-semibold text-[#173A00] mb-2">
                 Password
               </label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  id="password"
+                  aria-describedby="password-hint"
+                  autoComplete="new-password"
+                  required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a password"
@@ -168,8 +179,9 @@ export default function SignupPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#594B00] hover:text-[#173A00]"
+                  className="absolute right-2 p-2 top-1/2 -translate-y-1/2 text-[#594B00] hover:text-[#173A00]"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -179,14 +191,19 @@ export default function SignupPage() {
               </div>
             </div>
 
+            <p id="password-hint" className="-mt-3 mb-5 text-sm text-[#594B00]">{PASSWORD_HINT}</p>
+
             {/* Confirm Password Input */}
             <div className="mb-5 md:mb-6">
-              <label className="block text-sm font-semibold text-[#173A00] mb-2">
+              <label htmlFor="confirm-password" className="block text-sm font-semibold text-[#173A00] mb-2">
                 Confirm Password
               </label>
               <div className="relative">
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
+                  id="confirm-password"
+                  autoComplete="new-password"
+                  required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm your password"
@@ -194,8 +211,9 @@ export default function SignupPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#594B00] hover:text-[#173A00]"
+                  className="absolute right-2 p-2 top-1/2 -translate-y-1/2 text-[#594B00] hover:text-[#173A00]"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -218,13 +236,15 @@ export default function SignupPage() {
               </label>
               
               <button 
-                onClick={handleSignup}
+                type="submit"
                 disabled={loading}
-                className={`px-6 py-2 ${loading ? 'bg-gray-400' : 'bg-[#594B00] hover:bg-[#173A00]'} text-white font-semibold rounded-xl transition-colors`}
+                className={`px-6 py-2 ${loading ? 'bg-gray-600' : 'bg-[#594B00] hover:bg-[#173A00]'} text-white font-semibold rounded-xl transition-colors`}
               >
                 {loading ? 'Creating account...' : 'Create Account'}
               </button>
             </div>
+
+            </form>
 
             {/* Divider */}
             <div className="flex items-center mb-5 md:mb-6">
@@ -237,6 +257,10 @@ export default function SignupPage() {
             <div className="flex gap-3 mb-6 md:mb-8">
               <GoogleLoginButton />
             </div>
+
+            <p className="text-center text-sm text-[#594B00] mb-6">
+              By creating an account you accept our <Link href="/terms" className="underline">Terms and Conditions</Link>. Our <Link href="/privacy" className="underline">Privacy Policy</Link> says how we use your information.
+            </p>
 
             {/* Login link */}
             <p className="text-center text-[#594B00]">

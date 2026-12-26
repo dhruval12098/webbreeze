@@ -1,21 +1,63 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { CalendarDays, User2, BedDouble, Eye, Search, X } from "lucide-react";
+import Dialog from "@/components/common/Dialog";
 import { useAuth } from '@/app/context/AuthContext';
 import { toast } from 'react-toastify';
+import { callApi } from '@/app/lib/checkout';
+import { loadAll } from '@/app/lib/apiClient';
+import { CHECK_OUT_TIME, rupees } from '@/app/lib/booking-rules';
+
+const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+
+const REFUND_TEXT = {
+  refund_due: 'This payment has to be refunded',
+  refunding: 'A refund was started, but Razorpay has not confirmed it yet',
+  refund_pending: 'Razorpay is processing the refund',
+  refund_failed: 'The refund did not go through',
+};
+const REFUND_REASONS = {
+  dates_taken: 'It arrived after the hold had ended and someone else had booked the dates.',
+  paid_twice: 'The guest paid twice for the same booking.',
+  booking_cancelled: 'It arrived after the booking had been cancelled.',
+  wrong_amount: 'The amount does not match the booking.',
+};
+
+// Says what really happened to the money, never more than Razorpay has confirmed
+const refundResult = (refund) => {
+  if (!refund) return '';
+  if (refund.status === 'refunded') return ` ${rupees(refund.amount)} refunded.`;
+  if (refund.status === 'refund_pending') return ` Refund of ${rupees(refund.amount)} started in Razorpay.`;
+  return '';
+};
+
+// [field, title, width]
+const COLUMNS = [
+  ['name', 'Customer', 'w-[120px]'],
+  ['room', 'Room', 'w-[150px]'],
+  ['date', 'Date', 'w-[160px]'],
+  ['checkInTime', 'Check-in Time', 'w-[100px]'],
+  ['checkOutTime', 'Check-out Time', 'w-[100px]'],
+  ['totalGuests', 'Guests', 'w-[80px]'],
+  ['status', 'Status', 'w-[100px]'],
+  ['paymentStatus', 'Payment Status', 'w-[100px]'],
+  ['transactionId', 'Transaction ID', 'w-[180px]'],
+  ['phone', 'Phone', 'w-[120px]'],
+  ['specialRequests', 'Special Requests', 'w-[180px]'],
+  ['amount', 'Amount', 'w-[100px]'],
+  ['paymentDate', 'Payment Date', 'w-[120px]'],
+  ['paymentMethod', 'Payment Method', 'w-[120px]'],
+];
+// These are shown as text, but have to be sorted by the value behind it
+const SORT_BY = { date: 'checkIn', amount: 'total', paymentDate: 'paidAt' };
+const NO_FILTERS = { search: '', room: '', date: '', status: '', paymentStatus: '' };
 
 const BookingsPage = () => {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [rooms, setRooms] = useState([]);
-  const [filters, setFilters] = useState({
-    search: '',
-    room: '',
-    date: '',
-    status: '',
-    paymentStatus: ''
-  });
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [sortConfig, setSortConfig] = useState({
     key: null,
     direction: 'asc'
@@ -26,9 +68,13 @@ const BookingsPage = () => {
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
-  const { token } = useAuth();
+  const [refundChoice, setRefundChoice] = useState('policy');
+  const [problem, setProblem] = useState(''); // shown inside the open window
+  const [reload, setReload] = useState(0);
+  const { isAdminAuthenticated } = useAuth();
 
   const openModal = (booking) => {
+    setProblem('');
     setSelectedBooking(booking);
     setShowModal(true);
   };
@@ -39,112 +85,81 @@ const BookingsPage = () => {
   };
 
   const handleCancel = () => {
+    setProblem('');
+    setRefundChoice('policy');
     setShowCancelConfirm(true);
   };
 
-  const confirmCancel = async () => {
-    if (!selectedBooking) return;
-    
-    setIsCancelling(true);
-
-    try {
-      // First, send cancellation email
-      const emailResponse = await fetch('/api/send-cancellation-email', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ booking_id: selectedBooking.id })
-      });
-
-      if (!emailResponse.ok) {
-        throw new Error('Failed to send cancellation email');
-      }
-
-      // Then, update booking status to cancelled
-      const updateResponse = await fetch(`/api/admin/bookings/${selectedBooking.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          status: 'cancelled',
-          payment_status: 'refunded' // Assuming refund will be processed
-        })
-      });
-
-      if (updateResponse.ok) {
-        // Update local state
-        setBookings(bookings.map(b =>
-          b.id === selectedBooking.id
-            ? { ...b, status: 'cancelled', paymentStatus: 'refunded' }
-            : b
-        ));
-        setShowCancelConfirm(false);
-        closeModal();
-        toast.success('Booking cancelled successfully. Cancellation email sent to customer.');
-      } else {
-        throw new Error('Failed to update booking status');
-      }
-    } catch (error) {
-      console.error('Cancel error:', error);
-      toast.error('Failed to cancel booking: ' + error.message);
-    } finally {
-      setIsCancelling(false);
+  // Both actions below end the same way: say what happened, then show the saved state
+  const finish = (result, message) => {
+    setIsCancelling(false);
+    if (result.error) return setProblem(result.error);
+    if (['refund_failed', 'refunding'].includes(result.refund?.status)) {
+      toast.error(`${message} The refund of ${rupees(result.refund.amount)} is NOT confirmed. Open the booking to try again.`, { autoClose: false });
+    } else {
+      toast.success(message + refundResult(result.refund));
     }
+    setShowCancelConfirm(false);
+    closeModal();
+    setReload((n) => n + 1);
   };
 
+  const confirmCancel = async () => {
+    setProblem('');
+    setIsCancelling(true);
+    finish(
+      await callApi(`/api/admin/bookings/${selectedBooking.id}/cancel`, { refund: refundChoice }),
+      'Booking cancelled. The customer is being emailed.'
+    );
+  };
 
+  const refundPayment = async () => {
+    const { refund } = selectedBooking;
+    if (!confirm(`Send ${rupees(refund.amount)} back to ${selectedBooking.name}? This cannot be undone.`)) return;
+    setProblem('');
+    setIsCancelling(true);
+    finish(await callApi(`/api/admin/payments/${refund.payment_id}/refund`, {}), 'Done.');
+  };
 
   // Fetch all bookings and rooms for admin view
   useEffect(() => {
-    if (token) {
+    if (isAdminAuthenticated) {
       const fetchAllBookings = async () => {
         try {
-          // Fetch bookings
-          const bookingsResponse = await fetch('/api/admin/bookings', {
-            headers: {
-              'authorization': `Bearer ${token}`
-            }
-          });
-
-          if (!bookingsResponse.ok) {
-            throw new Error('Failed to fetch bookings');
-          }
-
-          const bookingsResult = await bookingsResponse.json();
-
-          if (bookingsResult.success) {
-            // Transform the booking data to match the table format
-            const transformedBookings = bookingsResult.data.map(booking => ({
-              id: booking.id,
-              name: booking.user_name,
-              user_email: booking.user_email,
-              room: booking.room_name || booking.room_id,
-              date: `${new Date(booking.check_in_date).toLocaleDateString('en-GB')} - ${new Date(booking.check_out_date).toLocaleDateString('en-GB')} (Check-out: 10:00 AM)`,
-              checkInTime: booking.check_in_time || 'Flexible',
-              checkOutTime: '10:00 AM',
-              status: booking.booking_status,
-              paymentStatus: booking.payment_status ? booking.payment_status.charAt(0).toUpperCase() + booking.payment_status.slice(1) : 'Pending',
-              transactionId: booking.transaction_id || '-',
-              razorpayOrderId: booking.razorpay_order_id || '-',
-              phone: booking.phone || '-',
-              specialRequests: booking.special_requests || '-',
-              totalGuests: booking.total_guests,
-              amount: `₹${booking.total_amount}`,
-              paymentDate: booking.created_at ? new Date(booking.created_at).toLocaleDateString('en-GB') : '-',
-              paymentMethod: booking.payment_method || 'Razorpay'
-            }));
-            setBookings(transformedBookings);
-            
-            // Extract unique rooms from bookings
-            const uniqueRooms = [...new Set(transformedBookings.map(booking => booking.room))];
-            setRooms(uniqueRooms);
-          } else {
-            setError(bookingsResult.error || 'Failed to fetch bookings');
-          }
+          // Transform the booking data to match the table format
+          const transformedBookings = (await loadAll('/api/admin/bookings')).map(booking => ({
+            id: booking.id,
+            name: booking.user_name,
+            user_email: booking.user_email,
+            room: booking.room_name || booking.room_id,
+            date: `${new Date(booking.check_in_date).toLocaleDateString('en-GB')} - ${new Date(booking.check_out_date).toLocaleDateString('en-GB')} (Check-out: ${CHECK_OUT_TIME})`,
+            checkIn: booking.check_in_date,
+            checkOut: booking.check_out_date,
+            total: Number(booking.total_amount) || 0,
+            paidAt: booking.payment_date || '',
+            checkInTime: booking.check_in_time || 'Flexible',
+            checkOutTime: CHECK_OUT_TIME,
+            status: capital(booking.booking_status),
+            paymentStatus: booking.payment_status ? booking.payment_status.charAt(0).toUpperCase() + booking.payment_status.slice(1) : 'Pending',
+            transactionId: booking.transaction_id || '-',
+            razorpayOrderId: booking.razorpay_order_id || '-',
+            phone: booking.phone || '-',
+            specialRequests: booking.special_requests || '-',
+            totalGuests: booking.total_guests,
+            amount: rupees(booking.total_amount),
+            isPaid: booking.booking_status === 'confirmed' && booking.payment_status === 'success',
+            paidAmount: booking.payment_amount ?? booking.total_amount,
+            refundAmount: booking.refund_amount,
+            refundPercent: booking.policy_refund_percent,
+            refund: booking.refund,
+            paymentDate: booking.payment_date ? new Date(booking.payment_date).toLocaleDateString('en-GB') : '-',
+            paymentMethod: booking.payment_method || 'Razorpay'
+          }));
+          setBookings(transformedBookings);
+          
+          // Extract unique rooms from bookings
+          const uniqueRooms = [...new Set(transformedBookings.map(booking => booking.room))];
+          setRooms(uniqueRooms);
         } catch (err) {
           setError('An error occurred while fetching bookings');
           console.error('Error fetching all bookings:', err);
@@ -155,37 +170,25 @@ const BookingsPage = () => {
 
       fetchAllBookings();
     }
-  }, [token]);
+  }, [isAdminAuthenticated, reload]);
   
-  // Reset filters when component unmounts
-  useEffect(() => {
-    return () => {
-      setFilters({
-        search: '',
-        room: '',
-        date: '',
-        status: '',
-        paymentStatus: ''
-      });
-      setSortConfig({
-        key: null,
-        direction: 'asc'
-      });
-      setCurrentPage(1);
-    };
-  }, []);
+  // A new filter starts again at the first page
+  const setFilter = (name, value) => {
+    setFilters({ ...filters, [name]: value });
+    setCurrentPage(1);
+  };
 
   const getStatusStyle = (status) => {
     if (status === "Confirmed") return "bg-[#E8F6EF] text-[#0A3D2E] border-[#9FD9C3]";
-    if (status === "Pending") return "bg-[#FFF8E6] text-[#C6A300] border-[#E8D48F]";
-    if (status === "Cancelled") return "bg-[#FDECEC] text-[#D64545] border-[#F3B4B4]";
+    if (status === "Pending") return "bg-[#FFF8E6] text-[#7A6500] border-[#E8D48F]";
+    if (status === "Cancelled") return "bg-[#FDECEC] text-[#B42323] border-[#F3B4B4]";
     if (status === "Completed") return "bg-[#E8F6EF] text-[#0A3D2E] border-[#9FD9C3]";
   };
 
   const getPaymentStatusStyle = (status) => {
     if (status === "Success") return "bg-[#E8F6EF] text-[#0A3D2E] border-[#9FD9C3]";
-    if (status === "Pending") return "bg-[#FFF8E6] text-[#C6A300] border-[#E8D48F]";
-    if (status === "Failed") return "bg-[#FDECEC] text-[#D64545] border-[#F3B4B4]";
+    if (status === "Pending") return "bg-[#FFF8E6] text-[#7A6500] border-[#E8D48F]";
+    if (status === "Failed") return "bg-[#FDECEC] text-[#B42323] border-[#F3B4B4]";
     if (status === "Refunded") return "bg-[#E6F0FF] text-[#3B82F6] border-[#BDD6FF]";
   };
 
@@ -196,6 +199,8 @@ const BookingsPage = () => {
       booking.room.toLowerCase().includes(filters.search.toLowerCase()) ||
       booking.user_email.toLowerCase().includes(filters.search.toLowerCase());
     const matchesRoom = filters.room === '' || booking.room === filters.room;
+    // Bookings with a night, or the departure, on the chosen day
+    const matchesDate = filters.date === '' || (booking.checkIn <= filters.date && booking.checkOut >= filters.date);
     const matchesStatus = filters.status === '' || booking.status.toLowerCase().includes(filters.status.toLowerCase());
     
     // Handle payment status filtering - match 'paid' with 'Success' in the data
@@ -208,41 +213,15 @@ const BookingsPage = () => {
       }
     }
     
-    return matchesSearch && matchesRoom && matchesStatus && matchesPaymentStatus;
+    return matchesSearch && matchesRoom && matchesDate && matchesStatus && matchesPaymentStatus;
   });
 
   // Sort bookings based on sort configuration
-  const sortedBookings = [...filteredBookings].sort((a, b) => {
-    if (sortConfig.key) {
-      const aValue = a[sortConfig.key];
-      const bValue = b[sortConfig.key];
-      
-      // Handle different data types for sorting
-      if (typeof aValue === 'string') {
-        if (sortConfig.direction === 'asc') {
-          return aValue.localeCompare(bValue);
-        } else {
-          return bValue.localeCompare(aValue);
-        }
-      } else if (typeof aValue === 'number') {
-        if (sortConfig.direction === 'asc') {
-          return aValue - bValue;
-        } else {
-          return bValue - aValue;
-        }
-      } else {
-        // For dates or other types, convert to string for comparison
-        const aStr = String(aValue);
-        const bStr = String(bValue);
-        if (sortConfig.direction === 'asc') {
-          return aStr.localeCompare(bStr);
-        } else {
-          return bStr.localeCompare(aStr);
-        }
-      }
-    }
-    return 0;
-  });
+  const sortField = SORT_BY[sortConfig.key] || sortConfig.key;
+  const compare = (a, b) => (typeof a === 'number' ? a - b : String(a).localeCompare(String(b)));
+  const sortedBookings = sortField
+    ? [...filteredBookings].sort((a, b) => compare(a[sortField], b[sortField]) * (sortConfig.direction === 'asc' ? 1 : -1))
+    : filteredBookings;
   
   // Calculate pagination
   const indexOfLastItem = currentPage * itemsPerPage;
@@ -292,18 +271,20 @@ const BookingsPage = () => {
           <input 
             type="text" 
             placeholder="Search by name, email, or room" 
+            aria-label="Search by name, email, or room"
             className="filter-input"
             value={filters.search}
-            onChange={(e) => setFilters({...filters, search: e.target.value})}
+            onChange={(e) => setFilter('search', e.target.value)}
           />
         </div>
 
         <div className="filter-box">
           <BedDouble size={18} className="icon" />
           <select 
+            aria-label="Filter by room"
             className="filter-input appearance-none bg-transparent border-none focus:outline-none text-sm"
             value={filters.room}
-            onChange={(e) => setFilters({...filters, room: e.target.value})}
+            onChange={(e) => setFilter('room', e.target.value)}
           >
             <option value="">All Rooms</option>
             {rooms.map((room, index) => (
@@ -321,17 +302,19 @@ const BookingsPage = () => {
           <CalendarDays size={18} className="icon" />
           <input 
             type="date" 
+            aria-label="Filter by date"
             className="filter-input"
             value={filters.date}
-            onChange={(e) => setFilters({...filters, date: e.target.value})}
+            onChange={(e) => setFilter('date', e.target.value)}
           />
         </div>
         
         <div className="filter-box">
           <select 
+            aria-label="Filter by booking status"
             className="filter-input appearance-none bg-transparent border-none focus:outline-none text-sm"
             value={filters.status}
-            onChange={(e) => setFilters({...filters, status: e.target.value})}
+            onChange={(e) => setFilter('status', e.target.value)}
           >
             <option value="">All Statuses</option>
             <option value="confirmed">Confirmed</option>
@@ -348,9 +331,10 @@ const BookingsPage = () => {
         
         <div className="filter-box">
           <select 
+            aria-label="Filter by payment status"
             className="filter-input appearance-none bg-transparent border-none focus:outline-none text-sm"
             value={filters.paymentStatus}
-            onChange={(e) => setFilters({...filters, paymentStatus: e.target.value})}
+            onChange={(e) => setFilter('paymentStatus', e.target.value)}
           >
             <option value="">All Payment Statuses</option>
             <option value="paid">Paid</option>
@@ -371,216 +355,17 @@ const BookingsPage = () => {
         <table className="w-full border-separate border-spacing-0 text-xs min-w-[1200px]">
           <thead>
             <tr className="text-[#6B7280] bg-[#F9FAFB] text-left border-b border-[#E5E7EB]">
-              <th 
-                className="py-3 px-3 font-medium w-[120px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'name' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'name', direction });
-                }}
-              >
-                Customer
-                {sortConfig.key === 'name' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[150px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'room' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'room', direction });
-                }}
-              >
-                Room
-                {sortConfig.key === 'room' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[160px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'date' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'date', direction });
-                }}
-              >
-                Date
-                {sortConfig.key === 'date' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[100px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'checkInTime' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'checkInTime', direction });
-                }}
-              >
-                Check-in Time
-                {sortConfig.key === 'checkInTime' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[100px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'checkOutTime' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'checkOutTime', direction });
-                }}
-              >
-                Check-out Time
-                {sortConfig.key === 'checkOutTime' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[80px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'totalGuests' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'totalGuests', direction });
-                }}
-              >
-                Guests
-                {sortConfig.key === 'totalGuests' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[100px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'status' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'status', direction });
-                }}
-              >
-                Status
-                {sortConfig.key === 'status' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[100px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'paymentStatus' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'paymentStatus', direction });
-                }}
-              >
-                Payment Status
-                {sortConfig.key === 'paymentStatus' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[180px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'transactionId' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'transactionId', direction });
-                }}
-              >
-                Transaction ID
-                {sortConfig.key === 'transactionId' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[120px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'phone' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'phone', direction });
-                }}
-              >
-                Phone
-                {sortConfig.key === 'phone' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[180px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'specialRequests' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'specialRequests', direction });
-                }}
-              >
-                Special Requests
-                {sortConfig.key === 'specialRequests' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[100px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'amount' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'amount', direction });
-                }}
-              >
-                Amount
-                {sortConfig.key === 'amount' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[120px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'paymentDate' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'paymentDate', direction });
-                }}
-              >
-                Payment Date
-                {sortConfig.key === 'paymentDate' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
-              <th 
-                className="py-3 px-3 font-medium w-[120px] cursor-pointer hover:bg-gray-100"
-                onClick={() => {
-                  let direction = 'asc';
-                  if (sortConfig.key === 'paymentMethod' && sortConfig.direction === 'asc') {
-                    direction = 'desc';
-                  }
-                  setSortConfig({ key: 'paymentMethod', direction });
-                }}
-              >
-                Payment Method
-                {sortConfig.key === 'paymentMethod' && (
-                  <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>
-                )}
-              </th>
+              {COLUMNS.map(([key, label, width]) => (
+                <th
+                  key={key}
+                  aria-sort={sortConfig.key === key ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : undefined}
+                  className={`py-3 px-3 font-medium ${width} cursor-pointer hover:bg-gray-100`}
+                  onClick={() => setSortConfig({ key, direction: sortConfig.key === key && sortConfig.direction === 'asc' ? 'desc' : 'asc' })}
+                >
+                  {label}
+                  {sortConfig.key === key && <span className="ml-1">{sortConfig.direction === 'asc' ? '↑' : '↓'}</span>}
+                </th>
+              ))}
               <th className="py-3 px-3 font-medium text-right w-[100px]">Actions</th>
             </tr>
           </thead>
@@ -621,6 +406,11 @@ const BookingsPage = () => {
                     >
                       {item.paymentStatus}
                     </span>
+                    {item.refund && (
+                      <span className="block mt-1 text-[#B42323] font-medium" title={REFUND_TEXT[item.refund.status]}>
+                        {item.refund.status === 'refund_pending' ? 'Refund started' : 'Refund needed'}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 text-xs text-gray-600 max-w-[180px] truncate" title={item.transactionId}>{item.transactionId || "-"}</td>
                   <td className="px-3 text-xs text-gray-600 max-w-[120px] truncate" title={item.phone}>{item.phone || "-"}</td>
@@ -631,7 +421,7 @@ const BookingsPage = () => {
 
                   {/* ACTION BUTTONS */}
                   <td className="px-3 text-right w-[100px]">
-                    <button className="p-2 rounded-lg border border-[#E5E7EB] hover:bg-[#F3F4F6] transition" onClick={() => openModal(item)}>
+                    <button type="button" aria-label={`Open the booking of ${item.name}`} className="p-2 rounded-lg border border-[#E5E7EB] hover:bg-[#F3F4F6] transition" onClick={() => openModal(item)}>
                       <Eye size={16} className="text-[#0A3D2E]" />
                     </button>
                   </td>
@@ -698,12 +488,12 @@ const BookingsPage = () => {
 
       {/* MODAL */}
       {showModal && selectedBooking && (
-        <div className="fixed inset-0 bg-black/20 backdrop-blur-md flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <Dialog label="Booking details" onClose={closeModal} className="w-[calc(100%-2rem)] max-w-2xl">
+          <div className="bg-white text-gray-800 rounded-2xl shadow-2xl max-w-2xl max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-[#E5E7EB]">
               <div className="flex justify-between items-center">
                 <h2 className="text-2xl font-semibold text-[#0A3D2E]">Booking Details</h2>
-                <button onClick={closeModal} className="p-2 hover:bg-gray-100 rounded-lg transition">
+                <button type="button" aria-label="Close" onClick={closeModal} className="p-2 hover:bg-gray-100 rounded-lg transition">
                   <X size={24} className="text-[#0A3D2E]" />
                 </button>
               </div>
@@ -744,9 +534,29 @@ const BookingsPage = () => {
                   <div><span className="font-medium">Status:</span> {selectedBooking.paymentStatus}</div>
                   <div><span className="font-medium">Transaction ID:</span> {selectedBooking.transactionId}</div>
                   <div><span className="font-medium">Payment Date:</span> {selectedBooking.paymentDate}</div>
+                  {selectedBooking.refundAmount !== null && (
+                    <div><span className="font-medium">Refund:</span> {rupees(selectedBooking.refundAmount)}</div>
+                  )}
                 </div>
+                {selectedBooking.refund && (
+                  <div className="mt-4 p-3 rounded-lg bg-[#FDECEC] text-sm text-[#B42323]">
+                    <p className="font-medium">{REFUND_TEXT[selectedBooking.refund.status]}: {rupees(selectedBooking.refund.amount)}</p>
+                    <p>{REFUND_REASONS[selectedBooking.refund.reason]}</p>
+                    {selectedBooking.refund.status !== 'refund_pending' && (
+                      <button
+                        onClick={refundPayment}
+                        disabled={isCancelling}
+                        className="mt-2 px-4 py-2 bg-orange-700 text-white rounded-lg hover:bg-orange-800 transition"
+                      >
+                        {isCancelling ? 'Processing...' : 'Refund this payment'}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
+
+            {problem && <p role="alert" className="mx-6 mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{problem}</p>}
 
             <div className="p-6 border-t border-[#E5E7EB] flex justify-end gap-3">
               <button 
@@ -755,21 +565,21 @@ const BookingsPage = () => {
               >
                 Close
               </button>
-              <button 
+              {['Confirmed', 'Pending'].includes(selectedBooking.status) && <button 
                 onClick={handleCancel}
-                className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition"
+                className="px-4 py-2 bg-orange-700 text-white rounded-lg hover:bg-orange-800 transition"
               >
                 Cancel Booking
-              </button>
+              </button>}
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* CANCEL CONFIRMATION MODAL */}
       {showCancelConfirm && selectedBooking && (
-        <div className="fixed inset-0 bg-black/20 backdrop-blur-md flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4">
+        <Dialog label="Cancel this booking" onClose={() => setShowCancelConfirm(false)} className="w-[calc(100%-2rem)] max-w-md">
+          <div className="bg-white text-gray-800 rounded-2xl shadow-2xl max-w-md">
             <div className="p-6 border-b border-[#E5E7EB]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center">
@@ -791,12 +601,30 @@ const BookingsPage = () => {
               <ul className="text-sm text-gray-600 space-y-2 mb-6">
                 <li>• Send a cancellation email to the customer</li>
                 <li>• Mark the booking as cancelled</li>
-                <li>• Update payment status to refunded</li>
                 <li>• Make the dates available for new bookings</li>
               </ul>
 
+              {selectedBooking.isPaid ? (
+                <fieldset className="text-sm text-gray-700 space-y-2 mb-6">
+                  <legend className="font-medium mb-2">Refund through Razorpay</legend>
+                  {[
+                    ['policy', `Follow the cancellation policy (${selectedBooking.refundPercent}%)`, selectedBooking.refundPercent],
+                    ['full', 'Full refund', 100],
+                    ['none', 'No refund', 0],
+                  ].map(([value, label, percent]) => (
+                    <label key={value} className="flex items-center gap-2">
+                      <input type="radio" name="refund" checked={refundChoice === value} onChange={() => setRefundChoice(value)} />
+                      {label}: {rupees((selectedBooking.paidAmount * percent) / 100)}
+                    </label>
+                  ))}
+                  <p className="text-gray-500">Peak-season rules also apply during Onam and Vishu. Check those dates yourself.</p>
+                </fieldset>
+              ) : (
+                <p className="text-sm text-gray-700 mb-6">This booking has not been paid, so there is nothing to refund.</p>
+              )}
+
               <div className="bg-[#FFFBE6] rounded-lg p-4 mb-6">
-                <h4 className="font-medium text-[#594B00] mb-2">Booking Summary</h4>
+                <h3 className="font-medium text-[#594B00] mb-2">Booking Summary</h3>
                 <div className="text-sm text-[#594B00]">
                   <div><strong>Customer:</strong> {selectedBooking.name}</div>
                   <div><strong>Room:</strong> {selectedBooking.room_name || selectedBooking.room}</div>
@@ -805,6 +633,8 @@ const BookingsPage = () => {
                 </div>
               </div>
             </div>
+
+            {problem && <p role="alert" className="mx-6 mb-4 p-3 rounded-lg bg-red-50 text-red-700 text-sm">{problem}</p>}
 
             <div className="p-6 border-t border-[#E5E7EB] flex justify-end gap-3">
               <button
@@ -815,7 +645,7 @@ const BookingsPage = () => {
               </button>
               <button
                 onClick={confirmCancel}
-                className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition"
+                className="px-4 py-2 bg-orange-700 text-white rounded-lg hover:bg-orange-800 transition"
                 disabled={isCancelling}
               >
                 {isCancelling ? (
@@ -830,7 +660,7 @@ const BookingsPage = () => {
               </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* INLINE STYLES */}

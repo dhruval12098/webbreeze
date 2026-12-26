@@ -1,15 +1,14 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { X, Trash2 } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
+import useToast from "../../../../components/common/useToast";
 import { updateImage } from '@/app/lib/imageService';
 import { ourStoryApi } from '@/app/lib/apiClient';
-import { supabase } from '@/app/lib/supabaseClient';
-import { useAuth } from "../../../../../../context/AuthContext";
 
 const OurStoryEditPage = () => {
-  const { token } = useAuth();
   const [storyData, setStoryData] = useState({
     title: "",
     description: "",
@@ -18,14 +17,14 @@ const OurStoryEditPage = () => {
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [previousImageUrl, setPreviousImageUrl] = useState(null);
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+  const { toast, showToast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
 
   // Load existing data from API
   useEffect(() => {
     const fetchStoryData = async () => {
       try {
-        const response = await ourStoryApi.get(token);
+        const response = await ourStoryApi.get();
         const { data } = response;
 
         if (data) {
@@ -44,7 +43,7 @@ const OurStoryEditPage = () => {
     };
 
     fetchStoryData();
-  }, []);
+  }, [showToast]);
 
   // Handle image upload
   const handleImageUpload = (e) => {
@@ -80,14 +79,6 @@ const OurStoryEditPage = () => {
     showToast('Image removed successfully!', 'success');
   };
 
-  // Show toast notification
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: '' });
-    }, 3000);
-  };
-
   // Handle input changes
   const handleInputChange = (field, value) => {
     setStoryData(prev => ({
@@ -120,8 +111,7 @@ const OurStoryEditPage = () => {
           const imageResult = await updateImage(
             storyData.newImageFile, 
             previousImageUrl, 
-            'about/our-story',
-            supabase
+            'about/our-story'
           );
           
           if (!imageResult.success) {
@@ -135,7 +125,7 @@ const OurStoryEditPage = () => {
       // If we're removing an image (no new image and no existing image)
       else if (!storyData.image_url && previousImageUrl) {
         // Delete the previous image
-        await updateImage(null, previousImageUrl, 'about/our-story', supabase);
+        await updateImage(null, previousImageUrl, 'about/our-story');
         imageUrl = null;
       }
 
@@ -147,7 +137,7 @@ const OurStoryEditPage = () => {
       };
 
       // Save using API client
-      const response = await ourStoryApi.update(storySectionData, token);
+      const response = await ourStoryApi.update(storySectionData);
       
       if (!response.success) {
         throw new Error(response.error || 'Failed to save data');
@@ -193,10 +183,11 @@ const OurStoryEditPage = () => {
         <form className="space-y-6" onSubmit={openSaveDialog}>
           {/* Title */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="field-title" className="block text-sm font-medium text-gray-700 mb-1">
               Title
             </label>
             <input
+              id="field-title"
               type="text"
               value={storyData.title}
               onChange={(e) => handleInputChange('title', e.target.value)}
@@ -207,10 +198,11 @@ const OurStoryEditPage = () => {
           
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="field-description" className="block text-sm font-medium text-gray-700 mb-1">
               Description
             </label>
             <textarea
+              id="field-description"
               value={storyData.description}
               onChange={(e) => handleInputChange('description', e.target.value)}
               rows={4}
@@ -221,18 +213,20 @@ const OurStoryEditPage = () => {
           
           {/* Image Upload */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <p className="block text-sm font-medium text-gray-700 mb-1">
               Story Image
-            </label>
+            </p>
             
             {(storyData.imagePreview || storyData.image_url) ? (
               <div className="relative inline-block">
-                <img 
+                <Photo
+                  width={128}
+                  height={128}
                   src={storyData.imagePreview || storyData.image_url} 
                   alt="Story preview" 
-                  className="w-32 h-32 object-cover rounded-lg"
+                  className="w-32 h-32 rounded-lg"
                 />
-                <button
+                <button aria-label="Delete this picture"
                   type="button"
                   onClick={openDeleteDialog}
                   className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
@@ -254,7 +248,7 @@ const OurStoryEditPage = () => {
                   className="cursor-pointer text-gray-600 hover:text-gray-800"
                 >
                   <p>Click to upload story image</p>
-                  <p className="text-sm text-gray-500 mt-2">PNG, JPG up to 5MB</p>
+                  <p className="text-sm text-gray-500 mt-2">PNG, JPG up to 4MB</p>
                 </label>
               </div>
             )}
@@ -273,15 +267,7 @@ const OurStoryEditPage = () => {
       </div>
 
       {/* Toast Notification */}
-      {toast.show && (
-        <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-opacity duration-300 ${
-          toast.type === 'success' 
-            ? 'bg-green-500 text-white' 
-            : 'bg-red-500 text-white'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      {toast}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmationDialog

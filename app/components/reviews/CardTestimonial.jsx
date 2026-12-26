@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { BiSolidQuoteLeft } from "react-icons/bi";
-import { guestReviewsApi } from "@/app/lib/apiClient";
+import Photo from "@/components/common/Photo";
+import { Dots } from "@/components/common/slideshow";
 
 const TestimonialCard = ({ review, isFirstRow = false, isMobile = false, variant = "wide" }) => {
   // variant: "wide" or "small"
@@ -14,9 +15,6 @@ const TestimonialCard = ({ review, isFirstRow = false, isMobile = false, variant
   const secondRowBg = "#E7F1E7";    // Light green
   
   const bgColor = isFirstRow ? firstRowBg : secondRowBg;
-  
-  // Use fallback avatar if no image_url is provided
-  const imageUrl = review?.image_url || review?.fallbackAvatar || "";
   
   return (
     <div
@@ -31,19 +29,17 @@ const TestimonialCard = ({ review, isFirstRow = false, isMobile = false, variant
     >
       {/* Profile */}
       <div className="flex flex-col items-center mb-4">
-        {imageUrl ? (
-          <img 
-            src={imageUrl} 
-            alt={review.reviewer_name} 
-            className="w-14 h-14 bg-gray-600 rounded-full object-cover"
-          />
-        ) : (
-          <div className="w-14 h-14 bg-gray-600 rounded-full"></div>
-        )}
+        <Photo
+          src={review.image_url}
+          alt={review.reviewer_name}
+          width={56}
+          height={56}
+          className="w-14 h-14 bg-gray-600 rounded-full"
+        />
         {isFirstRow ? (
           <>
-            <p className="font-medium mt-2 text-white">{review.reviewer_name}</p>
-            <p className="text-sm text-white/80">{review.designation}</p>
+            <p className="font-medium mt-2 text-black">{review.reviewer_name}</p>
+            <p className="text-sm text-black/80">{review.designation}</p>
           </>
         ) : (
           <>
@@ -74,52 +70,11 @@ const TestimonialCard = ({ review, isFirstRow = false, isMobile = false, variant
   );
 };
 
-const CardTestimonial = () => {
+const CardTestimonial = ({ testimonials }) => {
   // Mobile slider states
   const [currentSlide, setCurrentSlide] = useState(0);
   const [touchStart, setTouchStart] = useState(0);
   const [touchEnd, setTouchEnd] = useState(0);
-  const [testimonials, setTestimonials] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Fetch testimonials from the database
-  useEffect(() => {
-    const fetchTestimonials = async () => {
-      try {
-        setLoading(true);
-        const response = await guestReviewsApi.getAll({ limit: 8 });
-        
-        if (response.success) {
-          let fetchedTestimonials = response.data || [];
-                
-          // Assign random avatars to testimonials without images
-          fetchedTestimonials = fetchedTestimonials.map(testimonial => {
-            if (!testimonial.image_url) {
-              const randomAvatarNum = Math.floor(Math.random() * 3);
-              // Use 'avatar.jpg' for 0, 'avatar2.jpg' for 1, 'avatar3.jpg' for 2
-              const avatarFileName = randomAvatarNum === 0 ? 'avatar.jpg' : `avatar${randomAvatarNum + 1}.jpg`;
-              return {
-                ...testimonial,
-                fallbackAvatar: `/image/review/${avatarFileName}`
-              };
-            }
-            return testimonial;
-          });
-                
-          setTestimonials(fetchedTestimonials);
-        } else {
-          setError(response.error || "Failed to fetch testimonials");
-        }
-      } catch (err) {
-        setError(err.message || "An error occurred while fetching testimonials");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchTestimonials();
-  }, []);
 
   const totalSlides = Math.ceil(testimonials.length / 2); // 2 testimonials per slide
 
@@ -134,28 +89,6 @@ const CardTestimonial = () => {
     if (touchStart - touchEnd > 75) nextSlide();
     if (touchStart - touchEnd < -75) prevSlide();
   };
-
-  // Show loading state
-  if (loading) {
-    return (
-      <section className="w-[90%] sm:w-[85%] md:w-[80%] mx-auto my-8 md:my-12">
-        <div className="text-center py-12">
-          <p>Loading testimonials...</p>
-        </div>
-      </section>
-    );
-  }
-
-  // Show error state
-  if (error) {
-    return (
-      <section className="w-[90%] sm:w-[85%] md:w-[80%] mx-auto my-8 md:my-12">
-        <div className="text-center py-12">
-          <p>Error loading testimonials: {error}</p>
-        </div>
-      </section>
-    );
-  }
 
   // Show empty state
   if (testimonials.length === 0) {
@@ -172,7 +105,7 @@ const CardTestimonial = () => {
     <section className="w-[90%] sm:w-[85%] md:w-[80%] mx-auto my-8 md:my-12">
       {/* Desktop Grid View */}
       <div className="hidden md:block">
-        {/* Row 1: All cards with dark yellow scheme and light text */}
+        {/* Row 1: All cards with dark yellow scheme */}
         <div className="flex flex-col sm:flex-row gap-6 mb-6">
           {testimonials.slice(0, 2).map((testimonial, index) => (
             <TestimonialCard 
@@ -196,7 +129,7 @@ const CardTestimonial = () => {
           ))}
         </div>
 
-        {/* Row 3: All cards with dark yellow scheme and light text */}
+        {/* Row 3: All cards with dark yellow scheme */}
         <div className="flex flex-col sm:flex-row gap-6 mb-6">
           {testimonials.slice(4, 6).map((testimonial, index) => (
             <TestimonialCard 
@@ -236,7 +169,7 @@ const CardTestimonial = () => {
           >
             {/* Render testimonials in pairs (2 per slide) */}
             {Array.from({ length: totalSlides }).map((_, slideIndex) => (
-              <div key={slideIndex} className="min-w-full px-2">
+              <div key={slideIndex} inert={slideIndex !== currentSlide} className="min-w-full px-2">
                 <div className="flex flex-col gap-6">
                   <TestimonialCard 
                     review={testimonials[slideIndex * 2]} 
@@ -259,18 +192,8 @@ const CardTestimonial = () => {
         </div>
 
         {/* Pagination Dots */}
-        <div className="flex items-center justify-center gap-2 mt-6">
-          {Array.from({ length: totalSlides }).map((_, index) => (
-            <button
-              key={index}
-              onClick={() => goToSlide(index)}
-              className={`transition-all duration-300 rounded-full ${
-                currentSlide === index
-                  ? "w-8 h-2 bg-[#594B00]"
-                  : "w-2 h-2 bg-gray-300"
-              }`}
-            />
-          ))}
+        <div className="flex items-center justify-center mt-4">
+          <Dots count={totalSlides} current={currentSlide} onPick={goToSlide} what="Reviews, page" on="w-8 bg-[#594B00]" />
         </div>
       </div>
     </section>

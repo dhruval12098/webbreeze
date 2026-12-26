@@ -1,102 +1,23 @@
-import { supabase } from '@/app/lib/supabaseClient';
 import bcrypt from 'bcryptjs';
+import { db } from '@/server/db';
+import { fail, json, route } from '@/server/http';
+import { createAdminSession } from '@/server/session';
+import { tooMany } from '@/server/rate-limit';
 
-export async function POST(request) {
-  try {
-    const { email, password } = await request.json();
+const DUMMY_HASH = bcrypt.hashSync('no such account', 10);
 
-    // Validate input
-    if (!email || !password) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Email and password are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+export const POST = route(async (request) => {
+  const { email, password } = await request.json();
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) return fail('Email and password are required');
 
-    // Query the admin from the admins table
-    const { data, error } = await supabase
-      .from('admins')
-      .select('*')
-      .eq('email', email)
-      .single();
+  const limited = (await tooMany(request, 'admin-login', 10, 15, email)) || (await tooMany(request, 'admin-login-ip', 30, 15));
+  if (limited) return limited;
 
-    if (error || !data) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Invalid admin email or password' }),
-        { status: 401, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+  const { data: admin, error } = await db.from('admins').select('*').in('email', [email.trim(), email.trim().toLowerCase()]).limit(1).maybeSingle();
+  if (error) throw error;
+  const matches = await bcrypt.compare(password, admin?.password_hash || DUMMY_HASH);
+  if (!admin || !matches) return fail('Invalid admin email or password', 401);
 
-    // Compare the provided password with the hashed password
-    const isValidPassword = await bcrypt.compare(password, data.password_hash);
-    if (!isValidPassword) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Invalid admin email or password' }),
-        { status: 401, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Create a session token
-    const token = generateToken();
-    
-    // Set expiration: 12 hours (can be extended with rememberMe if needed in future)
-    const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
-
-    // Store session in the admin_sessions table
-    const { error: sessionError } = await supabase
-      .from('admin_sessions')
-      .insert({
-        admin_id: data.id,
-        session_token: token,
-        expires_at: expiresAt.toISOString()
-      });
-
-    if (sessionError) {
-      console.error('Admin session creation error:', sessionError);
-      return new Response(
-        JSON.stringify({ success: false, error: 'Admin login failed' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Return admin data without password, ensuring clean data extraction
-    const cleanAdmin = {
-      id: data.id,
-      email: data.email,
-      name: data.name,
-      created_at: new Date(data.created_at).toISOString(),
-    };
-    
-    // Clean up old expired sessions for this admin
-    await supabase
-      .from('admin_sessions')
-      .delete()
-      .eq('admin_id', data.id)
-      .lt('expires_at', new Date().toISOString());
-
-    // Ensure clean data for JSON response
-    const responsePayload = {
-      success: true,
-      admin: cleanAdmin,
-      token: token,
-      expiresAt: expiresAt.toISOString()
-    };
-
-    return new Response(
-      JSON.stringify(responsePayload),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-
-  } catch (error) {
-    console.error('Admin login error:', error);
-    return new Response(
-      JSON.stringify({ success: false, error: 'Internal server error' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-}
-
-// Simple token generation function (in production, consider using JWT)
-function generateToken() {
-  return 'admin_token_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-}
+  const { headers } = await createAdminSession(admin.id);
+  return json({ success: true, admin: { id: admin.id, email: admin.email, name: admin.name, created_at: admin.created_at } }, 200, headers);
+});

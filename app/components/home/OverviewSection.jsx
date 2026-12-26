@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import Link from 'next/link';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/dist/ScrollTrigger";
-
-gsap.registerPlugin(ScrollTrigger);
+import Photo from "@/components/common/Photo";
+import { Dots } from "@/components/common/slideshow";
 
 const OverviewSection = () => {
   const cards = [
@@ -38,7 +36,6 @@ const OverviewSection = () => {
 
   // DESKTOP REFS
   const scrollRef = useRef(null);
-  const cardRefs = useRef([]);
 
   // MOBILE SLIDER STATES
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -46,11 +43,6 @@ const OverviewSection = () => {
   const [touchEnd, setTouchEnd] = useState(0);
 
   const totalSlides = cards.length;
-
-  cardRefs.current = [];
-  const addToRefs = (el) => {
-    if (el && !cardRefs.current.includes(el)) cardRefs.current.push(el);
-  };
 
   // DESKTOP ARROWS
   const scroll = (dir) => {
@@ -81,30 +73,6 @@ const OverviewSection = () => {
     if (touchStart - touchEnd < -75) prevSlide();
   };
 
-  // GSAP DESKTOP ANIMATION
-  useEffect(() => {
-    // Animation that runs when component mounts or when it's in view
-    const animateCards = () => {
-      // Reset cards to initial position
-      gsap.set(cardRefs.current, { x: window.innerWidth });
-      
-      // Animate cards to final position
-      gsap.to(cardRefs.current, {
-        x: 0,
-        duration: 1.1,
-        ease: "cubic-bezier(0.65, 0, 0.35, 1)",
-        stagger: 0.2,
-      });
-    };
-    
-    // Run animation after a short delay to ensure DOM is ready
-    const timer = setTimeout(animateCards, 100);
-    
-    return () => {
-      clearTimeout(timer);
-    };
-  }, []);
-
   return (
     <div className="w-[98%] mx-auto rounded-3xl bg-white min-h-screen relative overflow-hidden px-4 py-12 pb-6 md:pb-12">
 
@@ -119,18 +87,22 @@ const OverviewSection = () => {
 
         {/* Desktop arrows */}
         <div className="hidden md:flex gap-3">
-          <div
+          <button
+            type="button"
+            aria-label="Scroll to the left"
             onClick={() => scroll("left")}
             className="w-10 h-10 bg-white rounded-full shadow-lg flex items-center justify-center cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
-          </div>
-          <div
+          </button>
+          <button
+            type="button"
+            aria-label="Scroll to the right"
             onClick={() => scroll("right")}
             className="w-10 h-10 bg-white rounded-full shadow-lg flex items-center justify-center cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" />
-          </div>
+          </button>
         </div>
       </div>
 
@@ -155,19 +127,16 @@ const OverviewSection = () => {
           return (
             <Link href={card.link} key={index} className="block">
               <div
-                ref={addToRefs}
-                className={`flex-shrink-0 w-96 h-[400px] rounded-2xl p-2 flex flex-col ${shadow} ${
+                className={`slide-in flex-shrink-0 w-96 h-[400px] rounded-2xl p-2 flex flex-col ${shadow} ${
                   index % 2 === 0 ? "mt-0" : "mt-24"
                 }`}
-                style={{ backgroundColor: bgColor }}
+                style={{ backgroundColor: bgColor, animationDelay: `${100 + index * 200}ms` }}
               >
                 {/* IMAGE */}
                 <div
-                  className="h-60 rounded-2xl mb-2 bg-cover bg-center"
-                  style={{
-                    backgroundImage: `url(${card.img})`,
-                  }}
-                ></div>
+                  className="h-60 rounded-2xl mb-2 relative overflow-hidden">
+                  <Photo src={card.img} sizes="384px" />
+                </div>
 
                 {/* TEXT */}
                 <div className="relative flex-1 pb-4 px-2 flex flex-col justify-between">
@@ -187,7 +156,7 @@ const OverviewSection = () => {
                       }`}
                       style={{ fontFamily: "Plus Jakarta Sans" }}
                     >
-                      "{card.description}"
+                      &quot;{card.description}&quot;
                     </p>
                   </div>
 
@@ -229,7 +198,7 @@ const OverviewSection = () => {
               const isDark = index === 0 || index === 2;
 
               return (
-                <Link href={card.link} key={index} className="min-w-full px-2 block">
+                <Link href={card.link} key={index} inert={index !== currentSlide} className="min-w-full px-2 block">
                   <div
                     className="rounded-3xl p-3"
                     style={{
@@ -238,9 +207,10 @@ const OverviewSection = () => {
                   >
                     {/* IMAGE */}
                     <div
-                      className="h-56 rounded-2xl mb-3 bg-cover bg-center"
-                      style={{ backgroundImage: `url(${card.img})` }}
-                    ></div>
+                      className="h-56 rounded-2xl mb-3 relative overflow-hidden"
+                    >
+                      <Photo src={card.img} sizes="92vw" />
+                    </div>
 
                     {/* TEXT */}
                     <h3
@@ -259,7 +229,7 @@ const OverviewSection = () => {
                         color: isDark ? "rgba(255, 255, 255, 0.9)" : "rgba(0, 0, 0, 0.8)"
                       }}
                     >
-                      "{card.description}"
+                      &quot;{card.description}&quot;
                     </p>
                   </div>
                 </Link>
@@ -269,18 +239,8 @@ const OverviewSection = () => {
         </div>
 
         {/* Pagination Dots */}
-        <div className="flex items-center justify-center gap-2 mt-6">
-          {cards.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => goToSlide(index)}
-              className={`transition-all duration-300 rounded-full ${
-                currentSlide === index
-                  ? "w-8 h-2 bg-black"
-                  : "w-2 h-2 bg-gray-300"
-              }`}
-            />
-          ))}
+        <div className="flex items-center justify-center mt-4">
+          <Dots count={totalSlides} current={currentSlide} onPick={goToSlide} what="Card" on="w-8 bg-black" />
         </div>
       </div>
     </div>

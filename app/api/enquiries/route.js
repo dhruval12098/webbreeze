@@ -1,74 +1,24 @@
-import { supabase } from '../../../app/lib/supabaseClient';
+import { db } from '@/server/db';
+import { fail, json, route, serverError } from '@/server/http';
+import { listPage } from '@/server/list';
+import { adminRoute } from '@/server/session';
+import { tooMany } from '@/server/rate-limit';
 
-export async function POST(request) {
-  try {
-    const { name, email, phone, selected_date, number_of_guests, message } = await request.json();
+export const POST = route(async (request) => {
+  const limited = await tooMany(request, 'enquiry', 10, 60);
+  if (limited) return limited;
 
-    // Validate required fields
-    if (!name || !email || !message) {
-      return new Response(
-        JSON.stringify({ error: 'Name, email, and message are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+  const { name, email, phone, selected_date, number_of_guests, message } = await request.json();
+  if (!name || !email || !message) return fail('Name, email, and message are required');
+  if ([name, email, phone, number_of_guests].some((v) => String(v ?? '').length > 200) || String(message).length > 5000) return fail('Your message is too long');
 
-    // Insert the enquiry into the database
-    const { data, error } = await supabase
-      .from('enquiries')
-      .insert([{
-        name,
-        email,
-        phone,
-        selected_date: selected_date || null,
-        number_of_guests,
-        message
-      }]);
+  const { error } = await db.from('enquiries').insert([{ name, email, phone, selected_date: selected_date || null, number_of_guests, message }]);
+  if (error) return serverError(error, 'Saving enquiry');
+  return json({ success: true, message: 'Enquiry submitted successfully' });
+});
 
-    if (error) {
-      console.error('Error inserting enquiry:', error);
-      return new Response(
-        JSON.stringify({ error: 'Failed to submit enquiry' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, message: 'Enquiry submitted successfully' }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (error) {
-    console.error('Error processing enquiry:', error);
-    return new Response(
-      JSON.stringify({ error: 'Internal server error' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-}
-
-export async function GET() {
-  try {
-    const { data, error } = await supabase
-      .from('enquiries')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Error fetching enquiries:', error);
-      return new Response(
-        JSON.stringify({ error: 'Failed to fetch enquiries' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify(data),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (error) {
-    console.error('Error fetching enquiries:', error);
-    return new Response(
-      JSON.stringify({ error: 'Internal server error' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-}
+export const GET = adminRoute(async (request) => {
+  const { rows, more, error } = await listPage(request, db.from('enquiries').select('id, name, email, phone, selected_date, number_of_guests, message, created_at'));
+  if (error) return serverError(error, 'Reading enquiries');
+  return json({ success: true, data: rows, more });
+});

@@ -1,128 +1,38 @@
-import { supabase } from '@/app/lib/supabaseClient';
 import bcrypt from 'bcryptjs';
+import { db } from '@/server/db';
+import { fail, json, route, serverError } from '@/server/http';
+import { cleanEmail, publicUser, sendVerifyMail } from '@/server/accounts';
+import { createUserSession } from '@/server/session';
+import { tooMany } from '@/server/rate-limit';
+import { passwordProblem } from '@/app/lib/password-rules';
 
-export async function POST(request) {
-  try {
-    const { name, email, password, rememberMe } = await request.json();
+export const POST = route(async (request) => {
+  const limited = await tooMany(request, 'register', 10, 60);
+  if (limited) return limited;
 
-    // Validate input
-    if (!name || !email || !password) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Name, email, and password are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+  const input = await request.json();
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (!name || !input.email || !input.password) return fail('Name, email, and password are required');
+  if (name.length > 100) return fail('Please use a shorter name');
+  const email = cleanEmail(input.email);
+  if (!email) return fail('Invalid email format');
+  const problem = passwordProblem(input.password, { email });
+  if (problem) return fail(problem);
 
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Invalid email format' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+  const exists = 'We could not create an account with this email. If you already have one, please log in.';
+  const { data: existing, error: findError } = await db.from('users').select('id').eq('email', email).limit(1);
+  if (findError) return serverError(findError, 'Checking email');
+  if (existing.length) return fail(exists, 409);
 
-    // Check if user already exists
-    const { data: existingUser, error: existingError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('email', email)
-      .single();
+  const { data: user, error } = await db
+    .from('users')
+    .insert({ name, email, password_hash: await bcrypt.hash(input.password, 10), auth_method: 'password' })
+    .select()
+    .single();
+  if (error?.code === '23505') return fail(exists, 409);
+  if (error) return serverError(error, 'Creating user');
 
-    if (existingUser) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'User with this email already exists' }),
-        { status: 409, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Hash the password
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
-
-    // Insert the new user
-    const { data: newUser, error: insertError } = await supabase
-      .from('users')
-      .insert({
-        name: name,
-        email: email,
-        password_hash: hashedPassword
-      })
-      .select()
-      .single();
-
-    if (insertError) {
-      console.error('User creation error:', insertError);
-      return new Response(
-        JSON.stringify({ success: false, error: 'Failed to create user' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Create a session token for the newly registered user
-    const token = generateToken();
-    
-    // Set expiration: 7 days default, 30 days with rememberMe
-    const expirationDays = rememberMe ? 30 : 7;
-    const expiresAt = new Date(Date.now() + expirationDays * 24 * 60 * 60 * 1000);
-
-    // Store session in the user_sessions table
-    const { error: sessionError } = await supabase
-      .from('user_sessions')
-      .insert({
-        user_id: newUser.id,
-        token: token,
-        expires_at: expiresAt.toISOString(),
-        ip_address: request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown',
-        user_agent: request.headers.get('user-agent')
-      });
-
-    if (sessionError) {
-      console.error('Session creation error:', sessionError);
-      // Don't fail the registration just because session creation failed
-      console.warn('Failed to create session, but user was created');
-    }
-
-    // Return user data without password, ensuring clean data extraction
-    const cleanUser = {
-      id: newUser.id,
-      email: newUser.email,
-      name: newUser.name,
-      created_at: new Date(newUser.created_at).toISOString(),
-      updated_at: new Date(newUser.updated_at).toISOString(),
-      is_active: newUser.is_active
-    };
-    
-    // Clean up old expired sessions for this user
-    await supabase
-      .from('user_sessions')
-      .delete()
-      .eq('user_id', newUser.id)
-      .lt('expires_at', new Date().toISOString());
-
-    // Ensure clean data for JSON response
-    const responsePayload = {
-      success: true,
-      user: cleanUser,
-      token: token,
-      expiresAt: expiresAt.toISOString()
-    };
-
-    return new Response(
-      JSON.stringify(responsePayload),
-      { status: 201, headers: { 'Content-Type': 'application/json' } }
-    );
-
-  } catch (error) {
-    console.error('Registration error:', error);
-    return new Response(
-      JSON.stringify({ success: false, error: 'Internal server error' }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-}
-
-// Simple token generation function (in production, consider using JWT)
-function generateToken() {
-  return 'token_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-}
+  sendVerifyMail(user);
+  const { headers } = await createUserSession(request, user.id, (input.rememberMe ? 30 : 7) * 24);
+  return json({ success: true, user: publicUser(user) }, 201, headers);
+});

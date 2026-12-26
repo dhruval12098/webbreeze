@@ -1,45 +1,21 @@
-import { supabase } from '@/app/lib/supabaseClient';
+import { db } from '@/server/db';
+import { json, route, serverError } from '@/server/http';
+import { isHeld } from '@/server/bookings';
 
-// GET /api/bookings/availability - Get booking availability for rooms
-export async function GET(request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const roomId = searchParams.get('room_id');
-    
-    let query;
-    
-    if (roomId) {
-      // Get bookings for a specific room
-      query = supabase
-        .from('bookings')
-        .select('check_in_date, check_out_date, booking_status')
-        .eq('room_id', roomId)
-        .in('booking_status', ['pending', 'confirmed']);
-    } else {
-      // Get bookings for all rooms
-      query = supabase
-        .from('bookings')
-        .select('check_in_date, check_out_date, booking_status')
-        .in('booking_status', ['pending', 'confirmed']);
-    }
-    
-    const { data, error } = await query;
-
-    if (error) {
-      return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, data }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-}
+// GET - dates that cannot be booked: confirmed stays, and unpaid ones still being held
+export const GET = route(async (request) => {
+  const roomId = new URL(request.url).searchParams.get('room_id');
+  let query = db
+    .from('bookings')
+    .select('check_in_date, check_out_date, booking_status, hold_expires_at')
+    .in('booking_status', ['pending', 'confirmed']);
+  if (roomId) query = query.eq('room_id', roomId);
+  const { data, error } = await query;
+  if (error && error.code !== '22P02') return serverError(error, 'Reading availability');
+  return json({
+    success: true,
+    data: (data || [])
+      .filter((b) => b.booking_status === 'confirmed' || isHeld(b))
+      .map(({ check_in_date, check_out_date, booking_status }) => ({ check_in_date, check_out_date, booking_status })),
+  });
+});

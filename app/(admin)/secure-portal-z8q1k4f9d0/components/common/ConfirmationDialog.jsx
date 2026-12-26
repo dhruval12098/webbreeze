@@ -2,6 +2,7 @@
 
 import React from "react";
 import { X } from "lucide-react";
+import Dialog from "@/components/common/Dialog";
 
 const ConfirmationDialog = ({ 
   isOpen, 
@@ -28,17 +29,12 @@ const ConfirmationDialog = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop with blur */}
-      <div 
-        className="absolute inset-0 bg-black/30 backdrop-blur-sm"
-        onClick={onClose}
-      />
-      
-      {/* Dialog */}
-      <div className="relative bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md z-10">
+    <Dialog label={title} onClose={onClose} className="w-[calc(100%-2rem)] max-w-md">
+      <div className="relative bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md">
         {/* Close button */}
         <button
+          type="button"
+          aria-label="Close"
           onClick={onClose}
           className="absolute top-4 right-4 p-1 rounded-full hover:bg-gray-100"
         >
@@ -72,7 +68,7 @@ const ConfirmationDialog = ({
           </div>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
 

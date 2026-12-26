@@ -1,30 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { supabase } from '@/app/lib/supabaseClient';
+import { useAuth } from '@/app/context/AuthContext';
+import { loadAll } from '@/app/lib/apiClient';
 
 const Newsletter = () => {
+  const { isAdminAuthenticated } = useAuth();
   const [subscribers, setSubscribers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    fetchSubscribers();
-  }, []);
-
   const fetchSubscribers = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('newsletter_subscribers')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        throw error;
-      }
-
-      setSubscribers(data || []);
+      setError(null);
+      setSubscribers(await loadAll('/api/newsletter'));
     } catch (err) {
       console.error('Error fetching subscribers:', err);
       setError(err.message);
@@ -32,6 +22,12 @@ const Newsletter = () => {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the data when the page opens
+    if (isAdminAuthenticated) fetchSubscribers();
+  }, [isAdminAuthenticated]);
+
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -88,7 +84,7 @@ const Newsletter = () => {
           </p>
           <div className="mt-4 flex items-center justify-between">
             <div className="text-sm text-gray-500">
-              Total Subscribers: <span className="font-semibold">{subscribers.length}</span>
+              Confirmed: <span className="font-semibold">{subscribers.filter((s) => s.confirmed_at).length}</span> of {subscribers.length}. Please write only to confirmed addresses.
             </div>
             <button 
               onClick={fetchSubscribers}
@@ -116,7 +112,7 @@ const Newsletter = () => {
                     <div className="flex flex-col items-center">
                       <div className="text-4xl mb-3">✉️</div>
                       <p>No newsletter subscribers yet</p>
-                      <p className="text-sm mt-1">When users subscribe via the footer, they'll appear here</p>
+                      <p className="text-sm mt-1">When users subscribe via the footer, they&apos;ll appear here</p>
                     </div>
                   </td>
                 </tr>
@@ -133,8 +129,8 @@ const Newsletter = () => {
                       {formatDate(subscriber.created_at)}
                     </td>
                     <td className="py-4 px-6">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        Active
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${subscriber.confirmed_at ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                        {subscriber.confirmed_at ? 'Confirmed' : 'Not confirmed yet'}
                       </span>
                     </td>
                   </tr>

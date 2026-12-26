@@ -1,70 +1,24 @@
-"use client";
-import React from "react";
 import Enquiry from "../components/common/Enquiry";
+import Photo from "@/components/common/Photo";
+import { Breadcrumb, BusinessData } from "@/components/common/StructuredData";
+import { BUSINESS, pageMeta } from "../lib/site";
 
-import StructuredData from '@/components/common/StructuredData';
+export const metadata = pageMeta({
+  path: "/contact",
+  title: "Contact",
+  description: "Get in touch with Breeze & Grains homestay in Alappuzha, Kerala. Reach us by phone, email or visit our peaceful backwater location.",
+});
 
-const Page = () => {
-  // Contact page structured data
-  const contactSchema = {
-    "@context": "https://schema.org",
-    "@type": "ContactPage",
-    "url": "https://breezeandgrains.com/contact",
-    "breadcrumb": {
-      "@type": "BreadcrumbList",
-      "itemListElement": [
-        {
-          "@type": "ListItem",
-          "position": 1,
-          "name": "Home",
-          "item": "https://breezeandgrains.com/"
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Contact",
-          "item": "https://breezeandgrains.com/contact"
-        }
-      ]
-    }
-  };
-
-  const localBusinessSchema = {
-    "@context": "https://schema.org",
-    "@type": "LodgingBusiness",
-    "name": "Breeze & Grains",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": "Alappuzha",
-      "addressLocality": "Alappuzha",
-      "addressRegion": "Kerala",
-      "postalCode": "688011",
-      "addressCountry": "IN"
-    },
-    "telephone": "+91 99616 72656",
-    "email": "breezegrains@gmail.com",
-    "geo": {
-      "@type": "GeoCoordinates",
-      "latitude": "9.4981",
-      "longitude": "76.3388"
-    }
-  };
-
+export default function Page() {
   return (
     <>
-      <StructuredData data={contactSchema} />
-      <StructuredData data={localBusinessSchema} />
+      <Breadcrumb name="Contact" path="/contact" />
+      <BusinessData />
       {/* FIRST SECTION — Image + Bottom-left Gradient */}
       <div className="w-full min-h-[400px] md:min-h-screen relative overflow-hidden rounded-b-3xl">
 
         {/* Background Image */}
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage:
-              "url('/image/image5.jpg')",
-          }}
-        ></div>
+        <Photo src="/image/image5.jpg" sizes="100vw" loading="eager" fetchPriority="high" />
 
         {/* Gradient (bottom-left dark) */}
         <div className="absolute inset-0 bg-gradient-to-tr from-black/80 via-black/40 to-transparent"></div>
@@ -85,7 +39,7 @@ const Page = () => {
             Have a question, want to check availability, or <br />
             need help planning your stay?
             <br />
-            Reach out anytime — we're happy to assist.
+            Reach out anytime — we&apos;re happy to assist.
           </p>
         </div>
       </div>
@@ -96,46 +50,46 @@ const Page = () => {
           
           {/* PHONE */}
           <div>
-            <h3
+            <h2
               className="text-xl md:text-2xl font-bold mb-3"
               style={{ fontFamily: "Plus Jakarta Sans", color: "#594B00" }}
             >
               Phone
-            </h3>
+            </h2>
             <p
               className="text-gray-800"
               style={{ fontFamily: "Plus Jakarta Sans", color: "#594B00" }}
             >
-              +91 99616 72656 <br />
+              {BUSINESS.phone} <br />
               Available 8 AM – 10 PM IST
             </p>
           </div>
 
           {/* EMAIL */}
           <div>
-            <h3
+            <h2
               className="text-xl md:text-2xl font-bold mb-3"
               style={{ fontFamily: "Plus Jakarta Sans", color: "#594B00" }}
             >
               Email
-            </h3>
+            </h2>
             <p
               className="text-gray-800"
               style={{ fontFamily: "Plus Jakarta Sans", color: "#594B00" }}
             >
-              breezegrains@gmail.com <br />
+              {BUSINESS.email} <br />
               We reply within a few hours
             </p>
           </div>
 
           {/* LOCATION */}
           <div>
-            <h3
+            <h2
               className="text-xl md:text-2xl font-bold mb-3"
               style={{ fontFamily: "Plus Jakarta Sans", color: "#594B00" }}
             >
               Location
-            </h3>
+            </h2>
             <p
               className="text-gray-800 leading-relaxed"
               style={{ fontFamily: "Plus Jakarta Sans", color: "#594B00" }}
@@ -154,6 +108,4 @@ const Page = () => {
       <Enquiry />
     </>
   );
-};
-
-export default Page;
+}

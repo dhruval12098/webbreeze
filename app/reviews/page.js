@@ -1,26 +1,38 @@
-"use client";
-import React from "react";
 import { Star } from "lucide-react";
 import CardTestimonial from "../components/reviews/CardTestimonial";
 import TestimonialForm from "../components/reviews/TestimonialForm";
+import { Breadcrumb } from "@/components/common/StructuredData";
+import { getReviews } from "@/server/site-content";
+import { pageMeta } from "../lib/site";
 
-const Page = () => {
+export const revalidate = 300;
+
+export const metadata = pageMeta({
+  path: "/reviews",
+  title: "Guest Reviews",
+  description: "Read reviews from guests who stayed at Breeze & Grains homestay in Alappuzha, Kerala, and share your own.",
+});
+
+export default async function Page() {
+  const { reviews } = await getReviews(50);
+
   return (
     <div className="w-full py-24 px-4 sm:px-6 md:px-12 lg:px-20 bg-white">
+      <Breadcrumb name="Reviews" path="/reviews" />
 
       {/* MAIN CONTAINER */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 md:gap-16 items-center">
 
         {/* LEFT SIDE */}
         <div>
-          <h2
+          <h1
             className="text-3xl sm:text-4xl md:text-4xl lg:text-5xl leading-snug italic mb-4"
             style={{ fontFamily: "Playfair Display", fontStyle: "italic", color: "#173A00" }}
           >
             What Our Guests <br />
             Say About Their Stay <br />
             at Breeze & Grains
-          </h2>
+          </h1>
 
           <p
             className="text-sm md:text-base max-w-md"
@@ -37,19 +49,19 @@ const Page = () => {
 
             {/* Card Header */}
             <div className="flex justify-between items-center mb-6">
-              <h3
+              <h2
                 className="text-lg font-semibold"
                 style={{ fontFamily: "Plus Jakarta Sans", color: "#594B00" }}
               >
                 Over-View
-              </h3>
+              </h2>
 
-              <button
+              <span
                 className="text-xs px-3 py-1 rounded-full text-white"
                 style={{ fontFamily: "Plus Jakarta Sans", backgroundColor: "#594B00" }}
               >
                 Reviews & Ratings
-              </button>
+              </span>
             </div>
 
             {/* MAIN RATING SECTION */}
@@ -65,7 +77,7 @@ const Page = () => {
 
               {/* Stars + Label */}
               <div className="flex flex-col items-center">
-                <div className="flex gap-[3px]">
+                <div className="flex gap-[3px]" aria-hidden>
                   <Star className="w-5 h-5 fill-[#FFD700] text-[#FFD700]" />
                   <Star className="w-5 h-5 fill-[#FFD700] text-[#FFD700]" />
                   
@@ -107,20 +119,20 @@ const Page = () => {
 
       {/* TESTIMONIAL CARDS SECTION */}
       <div className="mt-16 md:mt-20">
-        <h3 
+        <h2 
           className="text-2xl sm:text-3xl mb-8 md:mb-12 text-center"
           style={{ fontFamily: "Playfair Display", fontStyle: "italic" }}
         >
           Guest Experiences
-        </h3>
+        </h2>
         
-        <CardTestimonial />
+        <CardTestimonial testimonials={reviews} />
         <TestimonialForm />
       </div>
 
     </div>
   );
-};
+}
 
 /* CATEGORY COMPONENT — Plus Jakarta Sans Only */
 const Category = ({ title, rating, progress }) => {
@@ -152,5 +164,3 @@ const Category = ({ title, rating, progress }) => {
     </div>
   );
 };
-
-export default Page;

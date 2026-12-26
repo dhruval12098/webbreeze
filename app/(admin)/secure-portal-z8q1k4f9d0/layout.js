@@ -27,9 +27,10 @@ export default function AdminLayout({ children }) {
           </div>
 
           {/* Scrollable content area - using data-lenis-prevent to work with SmoothScroll */}
-          <main className="flex-1 overflow-y-auto overflow-x-hidden p-6 mt-16" data-lenis-prevent>
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- so the arrow keys can scroll it */}
+          <div tabIndex={0} className="flex-1 overflow-y-auto overflow-x-hidden p-6 mt-16" data-lenis-prevent>
             {children}
-          </main>
+          </div>
         </div>
       </div>
     </AdminGuard>

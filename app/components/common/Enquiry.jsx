@@ -1,14 +1,14 @@
 "use client";
-import React, { useState, useRef, useEffect } from "react";
-import Calendar from "../home/Calendar";
+import React, { useState } from "react";
+import Link from "next/link";
+import { CalendarWindow } from "../home/Calendar";
+import Photo from "@/components/common/Photo";
 import { toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
 
 const Enquiry = () => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [showCalendar, setShowCalendar] = useState(false);
-  const [guestsOpen, setGuestsOpen] = useState(false);
-  const [guests, setGuests] = useState("Number of Guests");
+  const [guests, setGuests] = useState("");
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -16,24 +16,6 @@ const Enquiry = () => {
     message: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const dateRef = useRef(null);
-  const guestRef = useRef(null);
-
-  // Close calendar & dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dateRef.current && !dateRef.current.contains(event.target)) {
-        setShowCalendar(false);
-      }
-      if (guestRef.current && !guestRef.current.contains(event.target)) {
-        setGuestsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -56,7 +38,7 @@ const Enquiry = () => {
         body: JSON.stringify({
           ...formData,
           selected_date: selectedDate,
-          number_of_guests: guests !== "Number of Guests" ? guests : null
+          number_of_guests: guests || null
         })
       });
       
@@ -72,7 +54,7 @@ const Enquiry = () => {
           message: ''
         });
         setSelectedDate(null);
-        setGuests("Number of Guests");
+        setGuests("");
       } else {
         toast.error(result.error || 'Failed to submit enquiry');
       }
@@ -91,13 +73,7 @@ const Enquiry = () => {
 
           {/* LEFT IMAGE */}
           <div className="rounded-2xl flex-1 relative overflow-hidden" style={{ margin: "3px" }}>
-            <div
-              className="absolute inset-0 bg-cover bg-center"
-              style={{
-                backgroundImage:
-                  "url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80')",
-              }}
-            />
+            <Photo src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80" sizes="(min-width: 768px) 45vw, 92vw" />
             <div className="absolute inset-0 bg-gradient-to-tr from-black/80 via-black/40 to-transparent" />
 
             <div className="absolute bottom-8 left-8 text-white max-w-xs">
@@ -112,7 +88,7 @@ const Enquiry = () => {
                 style={{ fontFamily: "Plus Jakarta Sans" }}
               >
                 Have questions or ready to plan your stay? Reach out to us and
-                we'll help you create a peaceful getaway.
+                we&apos;ll help you create a peaceful getaway.
               </p>
             </div>
           </div>
@@ -124,6 +100,8 @@ const Enquiry = () => {
               <input
                 type="text"
                 name="name"
+                aria-label="Name"
+                autoComplete="name"
                 placeholder="Name"
                 value={formData.name}
                 onChange={handleInputChange}
@@ -136,6 +114,8 @@ const Enquiry = () => {
                 <input
                   type="email"
                   name="email"
+                  aria-label="E-mail"
+                  autoComplete="email"
                   placeholder="E-mail"
                   value={formData.email}
                   onChange={handleInputChange}
@@ -144,8 +124,10 @@ const Enquiry = () => {
                   required
                 />
                 <input
-                  type="text"
+                  type="tel"
                   name="phone"
+                  aria-label="Phone number (optional)"
+                  autoComplete="tel"
                   placeholder="Number"
                   value={formData.phone}
                   onChange={handleInputChange}
@@ -155,67 +137,32 @@ const Enquiry = () => {
               </div>
 
               {/* DATE PICKER */}
-              <div className="relative" ref={dateRef}>
-                <input
-                  type="text"
-                  readOnly
-                  placeholder="Select Date"
-                  value={selectedDate || ""}
-                  onClick={() => setShowCalendar(!showCalendar)}
-                  className="w-full border-b pb-2 focus:outline-none cursor-pointer"
-                  style={{ fontFamily: "Plus Jakarta Sans" }}
-                />
-                {showCalendar && (
-                  <div className="absolute top-full left-0 mt-2 z-10">
-                    <Calendar
-                      selectedDate={selectedDate}
-                      onDateSelect={(date) => {
-                        setSelectedDate(date);
-                        setShowCalendar(false);
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`Date of your stay (optional): ${selectedDate || 'not chosen'}`}
+                onClick={() => setShowCalendar(true)}
+                className={`w-full border-b pb-2 text-left cursor-pointer ${selectedDate ? '' : 'text-gray-500'}`}
+                style={{ fontFamily: "Plus Jakarta Sans" }}
+              >
+                {selectedDate || 'Select Date'}
+              </button>
 
-              {/* MODERN CUSTOM DROPDOWN */}
-              <div className="relative" ref={guestRef}>
-                <button
-                  type="button"
-                  onClick={() => setGuestsOpen(!guestsOpen)}
-                  className="w-full text-left border-b pb-2 flex justify-between items-center"
-                  style={{ fontFamily: "Plus Jakarta Sans" }}
-                >
-                  <span className={`${guests === "Number of Guests" ? "text-gray-400" : "text-black"}`}>
-                    {guests}
-                  </span>
-                  <span className="text-sm opacity-60">▾</span>
-                </button>
-
-                {guestsOpen && (
-                  <div className="absolute z-20 mt-2 w-full rounded-xl border bg-white shadow-lg overflow-hidden animate-fade-in">
-                    {["1 Guest", "2 Guests", "3 Guests", "4 Guests", "5+ Guests"].map(
-                      (item) => (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => {
-                            setGuests(item);
-                            setGuestsOpen(false);
-                          }}
-                          className="w-full px-4 py-2 text-left text-sm hover:bg-gray-100 transition"
-                          style={{ fontFamily: "Plus Jakarta Sans" }}
-                        >
-                          {item}
-                        </button>
-                      )
-                    )}
-                  </div>
-                )}
-              </div>
+              <select
+                name="guests"
+                aria-label="Number of guests (optional)"
+                value={guests}
+                onChange={(e) => setGuests(e.target.value)}
+                className={`w-full border-b pb-2 bg-transparent cursor-pointer ${guests ? '' : 'text-gray-500'}`}
+                style={{ fontFamily: "Plus Jakarta Sans" }}
+              >
+                <option value="">Number of Guests</option>
+                {["1 Guest", "2 Guests", "3 Guests", "4 Guests", "5+ Guests"].map((item) => <option key={item} className="text-black">{item}</option>)}
+              </select>
 
               <textarea
                 name="message"
+                aria-label="Message"
                 placeholder="Message"
                 value={formData.message}
                 onChange={handleInputChange}
@@ -224,6 +171,10 @@ const Enquiry = () => {
                 style={{ fontFamily: "Plus Jakarta Sans" }}
                 required
               />
+
+              <p className="text-xs text-gray-600 text-center" style={{ fontFamily: "Plus Jakarta Sans" }}>
+                We use these details only to answer you. See our <Link href="/privacy" className="underline">Privacy Policy</Link>.
+              </p>
 
               <div className="w-full flex justify-center">
                 <button
@@ -237,6 +188,17 @@ const Enquiry = () => {
               </div>
 
             </form>
+            {showCalendar && (
+              <CalendarWindow
+                label="Choose the date of your stay"
+                selectedDate={selectedDate}
+                onDateSelect={(date) => {
+                  setSelectedDate(date);
+                  setShowCalendar(false);
+                }}
+                onClose={() => setShowCalendar(false)}
+              />
+            )}
           </div>
 
         </div>

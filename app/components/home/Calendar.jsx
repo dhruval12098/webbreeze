@@ -1,221 +1,129 @@
-import React, { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+"use client";
 
-const Calendar = ({ selectedDate, onDateSelect, roomId }) => {
-  const today = new Date();
-  const [currentDate, setCurrentDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
-  const [bookedDates, setBookedDates] = useState([]);
-  
-  const currentMonth = currentDate.getMonth();
-  const currentYear = currentDate.getFullYear();
-  
-  // Fetch booked dates for the current room
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import Dialog from "@/components/common/Dialog";
+import { todayInIndia } from "@/app/lib/booking-rules";
+
+const toDate = (year, month, day) => new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
+const inWords = (date) => new Date(date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const nextDay = (date) => new Date(Date.parse(date) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const STEPS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+// The arrow keys move between the days that can be chosen
+const moveFocus = (e) => {
+  const step = STEPS[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const days = [...e.currentTarget.querySelectorAll("button")];
+  let i = days.indexOf(e.target) + step;
+  while (days[i]?.disabled) i += Math.sign(step);
+  days[i]?.focus();
+};
+
+// `arrival` is given when choosing the day of departure. Then the stay cannot go past the next booked night,
+// but it may end on the day the next guests arrive.
+const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
+  const today = todayInIndia();
+  const [month, setMonth] = useState((selectedDate || arrival || today).slice(0, 7));
+  const [bookedNights, setBookedNights] = useState([]);
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
-    const fetchBookedDates = async () => {
-      try {
-        // Fetch all bookings for this room (if roomId is provided)
-        if (roomId) {
-          const response = await fetch(`/api/bookings/availability?room_id=${roomId}`);
-          const result = await response.json();
-          
-          if (result.success) {
-            // Extract booked dates from the bookings
-            // Only mark dates as booked from check-in to day before check-out
-            // since check-out day is available after 10 AM
-            const dates = [];
-            result.data.forEach(booking => {
-              const checkIn = new Date(booking.check_in_date);
-              const checkOut = new Date(booking.check_out_date);
-              
-              // Add all dates between check-in and day before check-out to the booked dates
-              const currentDate = new Date(checkIn);
-              while (currentDate < checkOut) { // Note: < instead of <= to exclude check-out date
-                const dateStr = currentDate.toISOString().split('T')[0];
-                dates.push(dateStr);
-                currentDate.setDate(currentDate.getDate() + 1);
-              }
-            });
-            setBookedDates(dates);
-          }
-        } else {
-          // If no room ID is provided, fetch all bookings for all rooms
-          const response = await fetch('/api/bookings/availability');
-          const result = await response.json();
-          
-          if (result.success) {
-            // Extract booked dates from the bookings
-            // Only mark dates as booked from check-in to day before check-out
-            // since check-out day is available after 10 AM
-            const dates = [];
-            result.data.forEach(booking => {
-              const checkIn = new Date(booking.check_in_date);
-              const checkOut = new Date(booking.check_out_date);
-              
-              // Add all dates between check-in and day before check-out to the booked dates
-              const currentDate = new Date(checkIn);
-              while (currentDate < checkOut) { // Note: < instead of <= to exclude check-out date
-                const dateStr = currentDate.toISOString().split('T')[0];
-                dates.push(dateStr);
-                currentDate.setDate(currentDate.getDate() + 1);
-              }
-            });
-            setBookedDates(dates);
-          }
+    fetch(`/api/bookings/availability${roomId ? `?room_id=${roomId}` : ""}`)
+      .then((response) => response.json())
+      .then(({ success, data }) => {
+        if (!success) throw new Error("no answer");
+        const nights = new Set();
+        for (const stay of data) {
+          for (let d = stay.check_in_date; d < stay.check_out_date; d = nextDay(d)) nights.add(d);
         }
-      } catch (error) {
-        console.error('Error fetching booked dates:', error);
-        // In case of error, use an empty array
-        setBookedDates([]);
-      }
-    };
-    
-    fetchBookedDates();
+        setBookedNights([...nights].sort());
+        setFailed(false);
+      })
+      .catch((error) => {
+        console.error("Error fetching booked dates:", error);
+        setFailed(true);
+      });
   }, [roomId]);
 
-  const monthNames = [
-    "January","February","March","April","May","June",
-    "July","August","September","October","November","December"
-  ];
-
-  const getCalendarDays = () => {
-    const firstDay = new Date(currentYear, currentMonth, 1).getDay();
-    const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
-
-    const days = [];
-    for (let i = 0; i < firstDay; i++) days.push(null);
-    for (let d = 1; d <= totalDays; d++) days.push(d);
-
-    return days;
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDeparture = arrival && bookedNights.find((night) => night > arrival);
+  const stateOf = (date) => {
+    if (arrival && date <= arrival) return "past";
+    if (arrival && lastDeparture && date <= lastDeparture) return "free";
+    if (date < today) return "past";
+    if (bookedNights.includes(date)) return "booked";
+    return lastDeparture ? "beyond" : "free";
   };
-
-  const formatDate = (day) => {
-    return `${currentYear}-${String(currentMonth + 1).padStart(2,"0")}-${String(
-      day
-    ).padStart(2,"0")}`;
-  };
-
-  const isBooked = (day) => {
-    const dateStr = formatDate(day);
-    // Check if this date is in the booked dates array
-    return bookedDates.includes(dateStr);
-  };
-  
-  // Check if a date is in the past
-  const isPastDate = (day) => {
-    const currentDate = new Date(currentYear, currentMonth, day);
-    const todayDate = new Date();
-    todayDate.setHours(0, 0, 0, 0); // Reset time part for comparison
-    return currentDate < todayDate;
-  };
-
-  const handleSelect = (day) => {
-    // Prevent selection of past dates and booked dates
-    if (isPastDate(day) || isBooked(day)) return;
-    const formattedDate = formatDate(day);
-    if (onDateSelect) {
-      onDateSelect(formattedDate);
-    }
-  };
-
-  const nextMonth = () => {
-    setCurrentDate(prev => {
-      const newDate = new Date(prev);
-      newDate.setMonth(newDate.getMonth() + 1);
-      return newDate;
-    });
-  };
-
-  const prevMonth = () => {
-    setCurrentDate(prev => {
-      const newDate = new Date(prev);
-      newDate.setMonth(newDate.getMonth() - 1);
-      return newDate;
-    });
-  };
+  const turn = (by) => setMonth(toDate(year, monthNumber - 1 + by, 1).slice(0, 7));
 
   return (
-    <div className="w-[95vw] max-w-sm mx-auto p-2 sm:p-4 bg-white rounded-2xl shadow-lg border border-gray-100" onClick={(e) => e.stopPropagation()}>
-
-      {/* Header */}
-      <div className="flex justify-between items-center mb-4">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            prevMonth();
-          }}
-          className="text-gray-600 hover:text-black transition"
-        >
-          <ChevronLeft size={20} />
+    <div className="w-[95vw] max-w-sm mx-auto p-2 sm:p-4 bg-white text-gray-900 rounded-2xl shadow-lg border border-gray-100">
+      <div className="flex justify-between items-center mb-4 pr-10">
+        <button type="button" aria-label="Previous month" onClick={() => turn(-1)} disabled={month <= today.slice(0, 7)} className="p-1 text-gray-600 hover:text-black disabled:opacity-30 transition">
+          <ChevronLeft size={20} aria-hidden />
         </button>
-
-        <h2 className="text-lg font-semibold tracking-wide">
-          {monthNames[currentMonth]} {currentYear}
+        <h2 className="text-lg font-semibold tracking-wide" aria-live="polite">
+          {new Date(`${month}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })}
         </h2>
-
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            nextMonth();
-          }}
-          className="text-gray-600 hover:text-black transition"
-        >
-          <ChevronRight size={20} />
+        <button type="button" aria-label="Next month" onClick={() => turn(1)} className="p-1 text-gray-600 hover:text-black transition">
+          <ChevronRight size={20} aria-hidden />
         </button>
       </div>
 
-      {/* Week Days */}
-      <div className="grid grid-cols-7 text-center text-xs text-gray-900 mb-2">
-        <span>Sun</span>
-        <span>Mon</span>
-        <span>Tue</span>
-        <span>Wed</span>
-        <span>Thu</span>
-        <span>Fri</span>
-        <span>Sat</span>
+      <div className="grid grid-cols-7 text-center text-xs text-gray-900 mb-2" aria-hidden>
+        {WEEKDAYS.map((name) => <span key={name}>{name}</span>)}
       </div>
 
-      {/* Calendar */}
-      <div className="grid grid-cols-7 gap-2">
-        {getCalendarDays().map((day, index) =>
-          day ? (
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only adds arrow keys to the buttons inside */}
+      <div className="grid grid-cols-7 gap-2" onKeyDown={moveFocus}>
+        {Array.from({ length: new Date(`${month}-01`).getUTCDay() }, (_, i) => <span key={`empty-${i}`} />)}
+        {Array.from({ length: new Date(Date.UTC(year, monthNumber, 0)).getUTCDate() }, (_, i) => {
+          const date = toDate(year, monthNumber - 1, i + 1);
+          const state = stateOf(date);
+          const chosen = selectedDate === date;
+          return (
             <button
-              key={index}
-              onClick={() => handleSelect(day)}
-              disabled={isPastDate(day) || isBooked(day)}
-              className={`
-                relative flex items-center justify-center h-10 rounded-full transition-all
-                ${
-                  isPastDate(day) || isBooked(day)
-                    ? "text-gray-400 cursor-not-allowed"
-                    : "cursor-pointer"
-                }
-                ${
-                  selectedDate === formatDate(day)
-                    ? "bg-black text-white shadow-md"
-                    : !isPastDate(day) && !isBooked(day)
-                    ? "text-gray-800 hover:bg-gray-100"
-                    : ""
-                }
-              `}
+              key={date}
+              type="button"
+              onClick={() => onDateSelect?.(date)}
+              disabled={state !== "free"}
+              aria-pressed={chosen}
+              aria-label={inWords(date) + (state === "booked" ? ", booked" : "")}
+              className={`flex items-center justify-center h-10 rounded-full text-sm transition-all ${
+                chosen ? "bg-black text-white shadow-md" : state === "free" ? "text-gray-800 hover:bg-gray-100 cursor-pointer" : "text-gray-400 cursor-not-allowed"
+              }`}
             >
-              {/* Booked date */}
-              {isBooked(day) ? (
-                <div className="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center text-sm shadow">
-                  {day}
-                </div>
-              ) : (
-                <div className="w-8 h-8 flex items-center justify-center rounded-full text-sm">
-                  {day}
-                </div>
-              )}
+              <span className={`w-8 h-8 rounded-full flex items-center justify-center ${state === "booked" ? "bg-red-600 text-white line-through shadow" : ""}`}>
+                {i + 1}
+              </span>
             </button>
-          ) : (
-            <div key={index}></div>
-          )
-        )}
+          );
+        })}
       </div>
+
+      <p className="mt-3 text-xs text-gray-600 text-center" role="status">
+        {failed
+          ? "The booked days could not be loaded. We check your dates again when you book."
+          : lastDeparture
+            ? `The room is booked from ${inWords(lastDeparture)}, so that is your last possible check-out day.`
+            : "Days in red are booked."}
+      </p>
     </div>
   );
 };
+
+export const CalendarWindow = ({ label, onClose, ...calendar }) => (
+  <Dialog label={label} onClose={onClose}>
+    <div className="relative">
+      <Calendar {...calendar} />
+      <button type="button" aria-label="Close the calendar" onClick={onClose} className="absolute top-3 right-3 sm:top-5 p-1 text-gray-600 hover:text-black">
+        <X size={20} aria-hidden />
+      </button>
+    </div>
+  </Dialog>
+);
 
 export default Calendar;

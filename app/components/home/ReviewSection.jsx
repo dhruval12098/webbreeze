@@ -1,66 +1,19 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
-import { guestReviewsApi } from "@/app/lib/apiClient";
+import Photo from "@/components/common/Photo";
+import { Dots, PauseButton, useSlideshow } from "@/components/common/slideshow";
 import { useRouter } from "next/navigation";
 
-const ReviewSection = () => {
+const ReviewSection = ({ reviews, average }) => {
   const router = useRouter();
-  const [currentReview, setCurrentReview] = useState(0);
+  const { index: currentReview, setIndex: setCurrentReview, playing, toggle, reduced } = useSlideshow(reviews.length, 5000);
   const [revealedChars, setRevealedChars] = useState(0);
-  const [reviews, setReviews] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [averageRating, setAverageRating] = useState(0);
-
-  // Fetch reviews from the database
-  useEffect(() => {
-    const fetchReviews = async () => {
-      try {
-        setLoading(true);
-        const response = await guestReviewsApi.getAll({ limit: 10 });
-        
-        if (response.success) {
-          let fetchedReviews = response.data || [];
-          
-          // Assign random avatars to reviews without images
-          fetchedReviews = fetchedReviews.map(review => {
-            if (!review.image_url) {
-              const randomAvatarNum = Math.floor(Math.random() * 3);
-              // Use 'avatar.jpg' for 0, 'avatar2.jpg' for 1, 'avatar3.jpg' for 2
-              const avatarFileName = randomAvatarNum === 0 ? 'avatar.jpg' : `avatar${randomAvatarNum + 1}.jpg`;
-              return {
-                ...review,
-                fallbackAvatar: `/image/review/${avatarFileName}`
-              };
-            }
-            return review;
-          });
-          
-          setReviews(fetchedReviews);
-          
-          // Calculate average rating
-          if (fetchedReviews.length > 0) {
-            const totalRating = fetchedReviews.reduce((sum, review) => sum + review.rating, 0);
-            const avg = totalRating / fetchedReviews.length;
-            setAverageRating(avg.toFixed(1));
-          }
-        } else {
-          setError(response.error || "Failed to fetch reviews");
-        }
-      } catch (err) {
-        setError(err.message || "An error occurred while fetching reviews");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchReviews();
-  }, []);
 
   useEffect(() => {
-    if (reviews.length > 0) {
+    if (reviews.length > 0 && !reduced) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- starts the typing effect again for the next review
       setRevealedChars(0);
       const fullText = reviews[currentReview]?.review_text || "";
 
@@ -90,7 +43,9 @@ const ReviewSection = () => {
 
       return () => clearInterval(interval);
     }
-  }, [currentReview, reviews]);
+  }, [currentReview, reviews, reduced]);
+
+  const revealed = reduced ? Infinity : revealedChars;
 
   const nextReview = () => {
     setCurrentReview((prev) => (prev + 1) % reviews.length);
@@ -99,43 +54,6 @@ const ReviewSection = () => {
   const prevReview = () => {
     setCurrentReview((prev) => (prev - 1 + reviews.length) % reviews.length);
   };
-
-  // Auto-slide functionality
-  useEffect(() => {
-    if (reviews.length <= 1) return; // Don't auto-slide if there's only one review
-    
-    const autoSlideInterval = setInterval(() => {
-      setCurrentReview((prev) => (prev + 1) % reviews.length);
-    }, 5000); // Auto-slide every 5 seconds
-    
-    return () => clearInterval(autoSlideInterval);
-  }, [reviews.length]);
-
-  // Show loading state
-  if (loading) {
-    return (
-      <div className="w-full bg-white px-4 pt-6 pb-12 md:py-16 min-h-screen flex items-center border border-neutral-50 rounded-lg">
-        <div className="mx-auto w-full" style={{ width: "98%", maxWidth: "1400px" }}>
-          <div className="text-center py-12">
-            <p>Loading reviews...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Show error state
-  if (error) {
-    return (
-      <div className="w-full bg-white px-4 pt-6 pb-12 md:py-16 min-h-screen flex items-center border border-neutral-50 rounded-lg">
-        <div className="mx-auto w-full" style={{ width: "98%", maxWidth: "1400px" }}>
-          <div className="text-center py-12">
-            <p>Error loading reviews: {error}</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   // Show empty state
   if (reviews.length === 0) {
@@ -174,7 +92,7 @@ const ReviewSection = () => {
               className="bg-white border border-[#122D00] border-l-0 px-4 py-2 rounded-r-md text-sm font-medium"
               style={{ color: "#594B00" }}
             >
-              {averageRating}
+              {average}
             </div>
           </div>
         </div>
@@ -184,6 +102,8 @@ const ReviewSection = () => {
           
           {/* Left Arrow */}
           <button
+            type="button"
+            aria-label="Previous review"
             onClick={prevReview}
             className="flex-shrink-0 w-9 h-9 md:w-12 md:h-12 bg-[#122D00] rounded-full flex items-center justify-center hover:bg-[#122D00]/90 transition-colors"
             disabled={reviews.length <= 1}
@@ -197,36 +117,30 @@ const ReviewSection = () => {
               className="text-lg md:text-xl leading-relaxed mb-4 md:mb-8 font-semibold"
               style={{ fontFamily: "Plus Jakarta Sans, sans-serif", color: "#594B00" }}
             >
-              "
+              &quot;
               <span style={{ color: "#122D00" }}>
-                {reviews[currentReview]?.review_text?.slice(0, revealedChars) || ""}
+                {reviews[currentReview]?.review_text?.slice(0, revealed) || ""}
               </span>
-              <span style={{ color: "#d4d4d4" }}>
-                {reviews[currentReview]?.review_text?.slice(revealedChars) || ""}
+              <span style={{ color: "#767676" }}>
+                {reviews[currentReview]?.review_text?.slice(revealed) || ""}
               </span>
-              "
+              &quot;
             </p>
 
             {/* User Card */}
             <div className="inline-flex items-center gap-3 bg-neutral-200 rounded-full px-5 py-2">
-              {reviews[currentReview]?.image_url ? (
-                <img 
-                  src={reviews[currentReview].image_url} 
-                  alt={reviews[currentReview].reviewer_name} 
-                  className="w-9 h-9 md:w-10 md:h-10 bg-neutral-400 rounded-full flex-shrink-0 object-cover"
-                />
-              ) : (
-                <img 
-                  src={reviews[currentReview].fallbackAvatar} 
-                  alt="Default Avatar" 
-                  className="w-9 h-9 md:w-10 md:h-10 bg-neutral-400 rounded-full flex-shrink-0 object-cover"
-                />
-              )}
+              <Photo
+                src={reviews[currentReview].image_url}
+                alt={reviews[currentReview].reviewer_name}
+                width={40}
+                height={40}
+                className="w-9 h-9 md:w-10 md:h-10 bg-neutral-400 rounded-full flex-shrink-0"
+              />
               <div className="text-left">
                 <p className="text-xs md:text-sm font-medium text-neutral-800">
                   {reviews[currentReview]?.reviewer_name || "Anonymous"}
                 </p>
-                <div className="flex gap-0.5">
+                <div className="flex gap-0.5" role="img" aria-label={`${reviews[currentReview]?.rating || 0} out of 5 stars`}>
                   {[...Array(5)].map((_, i) => (
                     <Star
                       key={i}
@@ -244,6 +158,8 @@ const ReviewSection = () => {
 
           {/* Right Arrow */}
           <button
+            type="button"
+            aria-label="Next review"
             onClick={nextReview}
             className="flex-shrink-0 w-9 h-9 md:w-12 md:h-12 bg-[#122D00] rounded-full flex items-center justify-center hover:bg-[#122D00]/90 transition-colors"
             disabled={reviews.length <= 1}
@@ -253,17 +169,9 @@ const ReviewSection = () => {
         </div>
 
         {/* Dots */}
-        <div className="flex justify-center gap-2">
-          {reviews.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => setCurrentReview(index)}
-              className={`w-2 h-2 rounded-full transition-colors ${
-                index === currentReview ? "bg-[#122D00]" : "bg-neutral-300"
-              }`}
-              aria-label={`Go to review ${index + 1}`}
-            />
-          ))}
+        <div className="flex flex-wrap items-center justify-center">
+          <Dots count={reviews.length} current={currentReview} onPick={setCurrentReview} what="Review" on="w-2 bg-[#122D00]" />
+          {reviews.length > 1 && <PauseButton playing={playing} toggle={toggle} what="the reviews" />}
         </div>
       </div>
     </div>

@@ -1,15 +1,14 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { X, Trash2 } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
-import { supabase } from '@/app/lib/supabaseClient';
+import useToast from "../../../../components/common/useToast";
 import { updateImage, deleteImageFromStorage } from '@/app/lib/imageService';
 import { heroSectionApi } from '@/app/lib/apiClient';
-import { useAuth } from "../../../../../../context/AuthContext";
 
 const HeroSectionEditPage = () => {
-  const { token } = useAuth();
   const [images, setImages] = useState([]);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
@@ -18,7 +17,7 @@ const HeroSectionEditPage = () => {
   const [imageToDelete, setImageToDelete] = useState(null);
   const [existingImageData, setExistingImageData] = useState([]);
   const [previousImageUrls, setPreviousImageUrls] = useState([]);
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+  const { toast, showToast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -26,7 +25,7 @@ const HeroSectionEditPage = () => {
   useEffect(() => {
     const fetchHeroData = async () => {
       try {
-        const response = await heroSectionApi.get(token);
+        const response = await heroSectionApi.get();
         const { data } = response;
 
         if (data) {
@@ -54,7 +53,7 @@ const HeroSectionEditPage = () => {
     };
 
     fetchHeroData();
-  }, []);
+  }, [showToast]);
 
   const handleImageUpload = (e) => {
     const files = Array.from(e.target.files);
@@ -92,9 +91,8 @@ const HeroSectionEditPage = () => {
         const imageToRemove = existingImageData.find(img => img.id === imageToDelete);
         if (imageToRemove) {
           // Delete from storage immediately using centralized service
-          const result = await deleteImageFromStorage(imageToRemove.url, supabase);
+          const result = await deleteImageFromStorage(imageToRemove.url);
           if (result && result.success) {
-            console.log('Image deleted from storage successfully');
           } else {
             console.error('Failed to delete image from storage:', result ? result.error : 'Unknown error');
           }
@@ -120,13 +118,6 @@ const HeroSectionEditPage = () => {
     setShowSaveDialog(true);
   };
 
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: '' });
-    }, 3000);
-  };
-
   const confirmSave = async () => {
     if (isSaving) return; // Prevent multiple saves
     setIsSaving(true);
@@ -150,7 +141,7 @@ const HeroSectionEditPage = () => {
           }
           
           // Use centralized upload service
-          const uploadResult = await updateImage(image.file, null, 'hero', supabase);
+          const uploadResult = await updateImage(image.file, null, 'hero');
           
           if (uploadResult.success) {
             imageUrls.push(uploadResult.newImageUrl);
@@ -171,16 +162,15 @@ const HeroSectionEditPage = () => {
       };
 
       // Save using API client
-      await heroSectionApi.update(heroData, token);
+      await heroSectionApi.update(heroData);
 
       // Clean up ALL old images from storage that are no longer used
       // This includes both previous images and any images that were replaced
       for (const url of previousImageUrls) {
         // Only delete if it's not in the current image set
         if (!imageUrls.includes(url)) {
-          const result = await deleteImageFromStorage(url, supabase);
+          const result = await deleteImageFromStorage(url);
           if (result && result.success) {
-            console.log('Old image deleted from storage successfully:', url);
           } else {
             console.error('Failed to delete old image from storage:', url, result ? result.error : 'Unknown error');
           }
@@ -208,9 +198,8 @@ const HeroSectionEditPage = () => {
       const imageToRemove = existingImageData.find(img => img.id === id);
       if (imageToRemove) {
         // Delete from storage immediately using centralized service
-        const result = await deleteImageFromStorage(imageToRemove.url, supabase);
+        const result = await deleteImageFromStorage(imageToRemove.url);
         if (result && result.success) {
-          console.log('Image deleted from storage successfully');
         } else {
           console.error('Failed to delete image from storage:', result ? result.error : 'Unknown error');
         }
@@ -245,24 +234,26 @@ const HeroSectionEditPage = () => {
         <form className="space-y-6" onSubmit={openSaveDialog}>
           {/* Image Upload Section */}
           <div>
-            <div className="mb-2 text-sm text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+            <div className="mb-2 text-sm text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
               <strong>Note:</strong> After deleting images, please save changes to prevent accumulation in data storage.
             </div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <p className="block text-sm font-medium text-gray-700 mb-1">
               Images (Max 3)
-            </label>
+            </p>
             
             {/* Image Preview Area */}
             {allImages.length > 0 && (
               <div className="grid grid-cols-3 gap-4 mb-4">
                 {allImages.map((image) => (
                   <div key={image.id} className="relative">
-                    <img 
+                    <Photo
+                      width={320}
+                      height={128}
                       src={image.preview || image.url} 
                       alt="Preview" 
-                      className="w-full h-32 object-cover rounded-lg"
+                      className="w-full h-32 rounded-lg"
                     />
-                    <button
+                    <button aria-label="Delete this picture"
                       type="button"
                       onClick={() => openDeleteDialog(image.id)}
                       className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
@@ -301,10 +292,11 @@ const HeroSectionEditPage = () => {
           
           {/* Title Input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="field-title" className="block text-sm font-medium text-gray-700 mb-1">
               Title
             </label>
             <input
+              id="field-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -315,10 +307,11 @@ const HeroSectionEditPage = () => {
           
           {/* Subtitle Input */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="field-subtitle" className="block text-sm font-medium text-gray-700 mb-1">
               Subtitle
             </label>
             <textarea
+              id="field-subtitle"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#0A3D2E] focus:border-transparent"
@@ -340,15 +333,7 @@ const HeroSectionEditPage = () => {
       </div>
 
       {/* Toast Notification */}
-      {toast.show && (
-        <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-opacity duration-300 ${
-          toast.type === 'success' 
-            ? 'bg-green-500 text-white' 
-            : 'bg-red-500 text-white'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      {toast}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmationDialog

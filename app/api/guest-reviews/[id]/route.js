@@ -1,163 +1,33 @@
-import { supabase } from '@/app/lib/supabaseClient';
+import { db } from '@/server/db';
+import { fail, json, pick, route, serverError } from '@/server/http';
+import { adminRoute } from '@/server/session';
+import { REVIEW_FIELDS } from '@/server/fields';
+import { removeImage } from '@/server/storage';
 
-// GET /api/guest-reviews/[id] - Get a specific guest review by ID
-export async function GET(request, { params }) {
-  try {
-    // Properly await the params promise
-    const { id } = await params;
-    
-    // Validate the ID
-    if (!id) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'ID is required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-    
-    const { data, error } = await supabase
-      .from('guest_reviews')
-      .select(`
-        id,
-        reviewer_name,
-        designation,
-        review_text,
-        rating,
-        date,
-        image_url,
-        created_at,
-        updated_at
-      `)
-      .eq('id', id)
-      .single();
+export const GET = route(async (request, { params }) => {
+  const { id } = await params;
+  const { data, error } = await db.from('guest_reviews').select('*').eq('id', id).maybeSingle();
+  if (error || !data) return fail('Review not found', 404);
+  return json({ success: true, data });
+});
 
-    if (error) {
-      return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, data }),
-      { 
-        status: 200, 
-        headers: { 
-          'Content-Type': 'application/json',
-          'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=60'
-        } 
-      }
-    );
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+export const PUT = adminRoute(async (request, { params }) => {
+  const { id } = await params;
+  const values = pick(await request.json(), REVIEW_FIELDS);
+  if (values.rating !== undefined) {
+    values.rating = Number(values.rating);
+    if (!Number.isInteger(values.rating) || values.rating < 1 || values.rating > 5) return fail('Rating must be a number between 1 and 5');
   }
-}
+  const { data, error } = await db.from('guest_reviews').update({ ...values, updated_at: new Date().toISOString() }).eq('id', id).select();
+  if (error) return serverError(error, 'Updating review');
+  if (!data.length) return fail('Review not found', 404);
+  return json({ success: true, data });
+});
 
-// PUT /api/guest-reviews/[id] - Update a specific guest review by ID
-export async function PUT(request, { params }) {
-  try {
-    // Properly await the params promise
-    const { id } = await params;
-    
-    // Validate the ID
-    if (!id) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'ID is required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-    
-    const body = await request.json();
-    
-    // Validate rating if provided
-    if (body.rating !== undefined) {
-      const rating = parseInt(body.rating);
-      if (isNaN(rating) || rating < 1 || rating > 5) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'Rating must be a number between 1 and 5' }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-      body.rating = rating;
-    }
-    
-    // Add updated timestamp
-    body.updated_at = new Date().toISOString();
-    
-    const { data, error } = await supabase
-      .from('guest_reviews')
-      .update(body)
-      .eq('id', id)
-      .select();
-
-    if (error) {
-      return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, data }),
-      { 
-        status: 200, 
-        headers: { 
-          'Content-Type': 'application/json',
-          'Cache-Control': 'no-cache'
-        } 
-      }
-    );
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-};
-
-// DELETE /api/guest-reviews/[id] - Delete a specific guest review by ID
-export async function DELETE(request, { params }) {
-  try {
-    // Properly await the params promise
-    const { id } = await params;
-    
-    // Validate the ID
-    if (!id) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'ID is required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-    
-    // Delete the review
-    const { data, error } = await supabase
-      .from('guest_reviews')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, message: 'Guest review deleted successfully' }),
-      { 
-        status: 200, 
-        headers: { 
-          'Content-Type': 'application/json',
-          'Cache-Control': 'no-cache'
-        } 
-      }
-    );
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-};
+export const DELETE = adminRoute(async (request, { params }) => {
+  const { id } = await params;
+  const { data, error } = await db.from('guest_reviews').delete().eq('id', id).select('image_url');
+  if (error) return serverError(error, 'Deleting review');
+  if (data[0]?.image_url) await removeImage(data[0].image_url);
+  return json({ success: true, message: 'Guest review deleted successfully' });
+});

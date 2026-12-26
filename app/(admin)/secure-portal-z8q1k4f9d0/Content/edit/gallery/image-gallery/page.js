@@ -1,12 +1,11 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { X, Trash2 } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
-import { useAuth } from "../../../../../../context/AuthContext";
 
 const ImageGalleryEditPage = () => {
-  const { token } = useAuth();
   const [activeTab, setActiveTab] = useState("guest"); // Default to guest gallery
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -20,11 +19,6 @@ const ImageGalleryEditPage = () => {
     guest: [],
     homestay: []
   });
-
-  // Load existing images when component mounts
-  useEffect(() => {
-    loadGalleryImages();
-  }, []);
 
   // Load images from API
   const loadGalleryImages = async () => {
@@ -62,6 +56,13 @@ const ImageGalleryEditPage = () => {
     }
   };
 
+  // Load existing images when component mounts
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the data when the page opens
+    loadGalleryImages();
+  }, []);
+
+
   // Handle image upload for a specific gallery
   const handleImageUpload = async (galleryType, e) => {
     const files = Array.from(e.target.files);
@@ -70,7 +71,7 @@ const ImageGalleryEditPage = () => {
     const currentImages = galleries[galleryType];
     const maxImages = galleryType === "homestay" ? 30 : 20;
     if (currentImages.length >= maxImages) {
-      alert(`Maximum of ${maxImages} images allowed for ${galleryType} gallery`);
+      setError(`The ${galleryType} gallery is full: ${maxImages} images at most`);
       return;
     }
 
@@ -85,7 +86,7 @@ const ImageGalleryEditPage = () => {
         // Check file size (maximum 1MB = 1024KB)
         const fileSizeInKB = file.size / 1024;
         if (fileSizeInKB > 1024) {
-          alert(`File ${file.name} exceeds maximum size of 1MB`);
+          setError(`${file.name} is larger than 1 MB and was not uploaded`);
           continue;
         }
 
@@ -100,9 +101,6 @@ const ImageGalleryEditPage = () => {
           // Upload to API
           const response = await fetch('/api/gallery-images', {
             method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${token}`
-            },
             body: formData
           });
 
@@ -157,7 +155,6 @@ const ImageGalleryEditPage = () => {
             method: 'DELETE',
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
             },
             body: JSON.stringify({
               imageUrl: image.url
@@ -257,30 +254,32 @@ const ImageGalleryEditPage = () => {
           {activeTab === "guest" && (
             <div className="space-y-6">
               <div>
-                <div className="mb-2 text-sm text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                <div className="mb-2 text-sm text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
                   <strong>Note:</strong> After deleting images, please save changes to prevent accumulation in data storage.
                 </div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <p className="block text-sm font-medium text-gray-700 mb-1">
                   Upload Images (Max 20 images, up to 1 MB each)
-                </label>
+                </p>
                 
                 {/* Image Preview Area */}
                 {galleries.guest.length > 0 && (
                   <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4 mb-4">
                     {galleries.guest.map((image) => (
                       <div key={image.id} className="relative group">
-                        <img 
+                        <Photo
+                          width={320}
+                          height={128}
                           src={image.url} 
                           alt="Preview" 
-                          className="w-full h-32 object-cover rounded-lg"
+                          className="w-full h-32 rounded-lg"
                         />
                         <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs p-1 truncate">
                           {image.size}
                         </div>
-                        <button
+                        <button aria-label="Delete this picture"
                           type="button"
                           onClick={() => openDeleteDialog("guest", image.id)}
-                          className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                         >
                           <Trash2 size={16} />
                         </button>
@@ -309,7 +308,7 @@ const ImageGalleryEditPage = () => {
                       <p className="text-sm text-gray-500 mt-2">
                         {galleries.guest.length}/20 images uploaded
                       </p>
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-gray-600 mt-1">
                         PNG, JPG, GIF up to 1MB
                       </p>
                     </label>
@@ -329,30 +328,32 @@ const ImageGalleryEditPage = () => {
           {activeTab === "homestay" && (
             <div className="space-y-6">
               <div>
-                <div className="mb-2 text-sm text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                <div className="mb-2 text-sm text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
                   <strong>Note:</strong> After deleting images, please save changes to prevent accumulation in data storage.
                 </div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <p className="block text-sm font-medium text-gray-700 mb-1">
                   Upload Images (Max 30 images, up to 1MB each)
-                </label>
+                </p>
                 
                 {/* Image Preview Area */}
                 {galleries.homestay.length > 0 && (
                   <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4 mb-4">
                     {galleries.homestay.map((image) => (
                       <div key={image.id} className="relative group">
-                        <img 
+                        <Photo
+                          width={320}
+                          height={128}
                           src={image.url} 
                           alt="Preview" 
-                          className="w-full h-32 object-cover rounded-lg"
+                          className="w-full h-32 rounded-lg"
                         />
                         <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs p-1 truncate">
                           {image.size}
                         </div>
-                        <button
+                        <button aria-label="Delete this picture"
                           type="button"
                           onClick={() => openDeleteDialog("homestay", image.id)}
-                          className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                         >
                           <Trash2 size={16} />
                         </button>
@@ -381,7 +382,7 @@ const ImageGalleryEditPage = () => {
                       <p className="text-sm text-gray-500 mt-2">
                         {galleries.homestay.length}/30 images uploaded
                       </p>
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-gray-600 mt-1">
                         PNG, JPG, GIF up to 1MB
                       </p>
                     </label>

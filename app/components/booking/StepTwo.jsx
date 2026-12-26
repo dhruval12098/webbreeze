@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import BookingSidebar from "./BookingSidebar";
 import ProgressBar from "./ProgressBar";
 import { useAuth } from '@/app/context/AuthContext';
+import { MAX_GUESTS } from '@/app/lib/booking-rules';
 
 const StepTwo = ({ goToStep }) => {
   const [guestDetails, setGuestDetails] = useState({
@@ -12,28 +13,16 @@ const StepTwo = ({ goToStep }) => {
     totalGuests: 1,
     specialRequests: ''
   });
+  const [problem, setProblem] = useState(null); // [field, what is wrong]
   const [isProceeding, setIsProceeding] = useState(false);
   
-  const { user, isAuthenticated, loading } = useAuth();
-  
-  // Redirect to login if not authenticated and not in payment processing
-  useEffect(() => {
-    const isPaymentProcessing = sessionStorage.getItem('isPaymentProcessing');
-    if (!loading && !isAuthenticated && !isPaymentProcessing) {
-      alert('Please log in to continue with your booking');
-      window.location.href = '/login';
-    }
-  }, [isAuthenticated, loading]);
-  
-  // Don't render if not authenticated and not in payment processing
-  if (!loading && !isAuthenticated && !sessionStorage.getItem('isPaymentProcessing')) {
-    return null; // The redirect will happen before this renders
-  }
+  const { user } = useAuth();
   
   // Load booking data from sessionStorage and user details
   useEffect(() => {
     // Load user details if available
     if (user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fills in the form once the login is known
       setGuestDetails(prev => ({
         ...prev,
         fullName: user.name || prev.fullName,
@@ -64,7 +53,16 @@ const StepTwo = ({ goToStep }) => {
     }));
   };
 
-  const handleProceed = () => {
+  const handleProceed = (e) => {
+    e.preventDefault();
+    const guests = Number(guestDetails.totalGuests);
+    const wrong =
+      (!guestDetails.fullName.trim() && ['fullName', 'Please enter your name']) ||
+      (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(guestDetails.email.trim()) && ['email', 'Please enter a valid email address']) ||
+      (!/^\+?[\d\s()-]{7,20}$/.test(guestDetails.phone.trim()) && ['phone', 'Please enter a valid phone number']) ||
+      ((!Number.isInteger(guests) || guests < 1 || guests > MAX_GUESTS) && ['totalGuests', `The number of guests must be between 1 and ${MAX_GUESTS}`]);
+    setProblem(wrong || null);
+    if (wrong) return e.currentTarget.elements[wrong[0]].focus();
     setIsProceeding(true);
     
     // Load existing booking data from sessionStorage
@@ -91,6 +89,8 @@ const StepTwo = ({ goToStep }) => {
     }, 500);
   };
 
+  const invalid = (name) => (problem?.[0] === name ? { 'aria-invalid': true, 'aria-describedby': 'guest-problem' } : {});
+
   return (
     <div className="w-full min-h-[80vh] flex justify-center items-start py-8 md:py-12">
       {/* WRAPPER */}
@@ -112,10 +112,11 @@ const StepTwo = ({ goToStep }) => {
           </h2>
 
           {/* FORM CARD */}
-          <div className="border border-[#594B00]/20 rounded-2xl p-6 md:p-10 w-full max-w-2xl bg-white shadow-[0_2px_6px_rgba(0,0,0,0.05)]">
+          <form noValidate onSubmit={handleProceed} className="border border-[#594B00]/20 rounded-2xl p-6 md:p-10 w-full max-w-2xl bg-white shadow-[0_2px_6px_rgba(0,0,0,0.05)]">
             {/* Full Name */}
             <div className="mb-5">
-              <label 
+              <label
+                htmlFor="fullName"
                 className="font-sans text-sm"
                 style={{ fontFamily: "Plus Jakarta Sans", color: "#173A00" }}
               >
@@ -124,6 +125,10 @@ const StepTwo = ({ goToStep }) => {
               <input
                 type="text"
                 name="fullName"
+                id="fullName"
+                autoComplete="name"
+                required
+                {...invalid('fullName')}
                 value={guestDetails.fullName}
                 onChange={handleChange}
                 placeholder="Name"
@@ -134,7 +139,8 @@ const StepTwo = ({ goToStep }) => {
 
             {/* Email */}
             <div className="mb-5">
-              <label 
+              <label
+                htmlFor="email"
                 className="font-sans text-sm"
                 style={{ fontFamily: "Plus Jakarta Sans", color: "#173A00" }}
               >
@@ -143,6 +149,10 @@ const StepTwo = ({ goToStep }) => {
               <input
                 type="email"
                 name="email"
+                id="email"
+                autoComplete="email"
+                required
+                {...invalid('email')}
                 value={guestDetails.email}
                 onChange={handleChange}
                 placeholder="Email"
@@ -153,7 +163,8 @@ const StepTwo = ({ goToStep }) => {
 
             {/* Phone */}
             <div className="mb-5">
-              <label 
+              <label
+                htmlFor="phone"
                 className="font-sans text-sm"
                 style={{ fontFamily: "Plus Jakarta Sans", color: "#173A00" }}
               >
@@ -162,6 +173,10 @@ const StepTwo = ({ goToStep }) => {
               <input
                 type="tel"
                 name="phone"
+                id="phone"
+                autoComplete="tel"
+                required
+                {...invalid('phone')}
                 value={guestDetails.phone}
                 onChange={handleChange}
                 placeholder="Phone"
@@ -172,7 +187,8 @@ const StepTwo = ({ goToStep }) => {
 
             {/* Guests */}
             <div className="mb-5">
-              <label 
+              <label
+                htmlFor="totalGuests"
                 className="font-sans text-sm"
                 style={{ fontFamily: "Plus Jakarta Sans", color: "#173A00" }}
               >
@@ -181,9 +197,12 @@ const StepTwo = ({ goToStep }) => {
               <input
                 type="number"
                 name="totalGuests"
+                id="totalGuests"
+                {...invalid('totalGuests')}
                 value={guestDetails.totalGuests}
                 onChange={handleChange}
                 min="1"
+                max={MAX_GUESTS}
                 placeholder="0"
                 className="w-full bg-[#FFFBE6] p-3 rounded-full font-sans outline-none mt-1 border border-[#594B00]/30"
                 style={{ fontFamily: "Plus Jakarta Sans", color: "#173A00" }}
@@ -192,7 +211,8 @@ const StepTwo = ({ goToStep }) => {
 
             {/* Message */}
             <div className="mb-5">
-              <label 
+              <label
+                htmlFor="specialRequests"
                 className="font-sans text-sm"
                 style={{ fontFamily: "Plus Jakarta Sans", color: "#173A00" }}
               >
@@ -200,6 +220,7 @@ const StepTwo = ({ goToStep }) => {
               </label>
               <textarea
                 name="specialRequests"
+                id="specialRequests"
                 value={guestDetails.specialRequests}
                 onChange={handleChange}
                 placeholder="Add Your Special Request here"
@@ -208,11 +229,13 @@ const StepTwo = ({ goToStep }) => {
               ></textarea>
             </div>
 
+            {problem && <p id="guest-problem" role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">{problem[1]}</p>}
+
             {/* BUTTON */}
             <button
+              type="submit"
               className="mt-4 w-full bg-[#594B00] text-white p-3 rounded-full font-sans hover:bg-[#594B00]/90 transition"
               style={{ fontFamily: "Plus Jakarta Sans" }}
-              onClick={handleProceed}
               disabled={isProceeding}
             >
               {isProceeding ? (
@@ -223,14 +246,7 @@ const StepTwo = ({ goToStep }) => {
               ) : 'Proceed'}
             </button>
 
-            {/* FOOTNOTE */}
-            <p 
-              className="mt-4 text-xs text-[#594B00] font-sans text-center"
-              style={{ fontFamily: "Plus Jakarta Sans" }}
-            >
-              *Choose your stay dates. Price per night varies by room type.*
-            </p>
-          </div>
+          </form>
         </div>
       </section>
     </div>

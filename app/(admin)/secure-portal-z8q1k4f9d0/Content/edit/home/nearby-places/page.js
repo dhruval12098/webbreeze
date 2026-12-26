@@ -1,26 +1,23 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { X, Plus, Save, Trash2 } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
+import useToast from "../../../../components/common/useToast";
 import { updateImage, deleteImageFromStorage } from '@/app/lib/imageService';
 import { nearbyPlacesApi } from '@/app/lib/apiClient';
-import { supabase } from '@/app/lib/supabaseClient';
-import { useAuth } from "../../../../../../context/AuthContext";
+
+const EMPTY_PLACES = [1, 2, 3].map((id) => ({ id, name: "", description: "", image: null }));
 
 const NearbyPlacesEditPage = () => {
-  const { token } = useAuth();
   // Initialize state for three nearby places with completely isolated objects
-  const [nearbyPlaces, setNearbyPlaces] = useState([
-    { id: 1, name: "", description: "", image: null },
-    { id: 2, name: "", description: "", image: null },
-    { id: 3, name: "", description: "", image: null }
-  ]);
+  const [nearbyPlaces, setNearbyPlaces] = useState(EMPTY_PLACES);
   const [activeTab, setActiveTab] = useState(1); // Default to first tab
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [imageToDelete, setImageToDelete] = useState({ placeId: null, type: null });
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+  const { toast, showToast } = useToast();
   // Track original state to determine what has changed
   const [originalPlaces, setOriginalPlaces] = useState({});
   // Track deleted images for proper cleanup
@@ -32,13 +29,13 @@ const NearbyPlacesEditPage = () => {
   useEffect(() => {
     const fetchNearbyPlaces = async () => {
       try {
-        const response = await nearbyPlacesApi.getAll({}, token);
+        const response = await nearbyPlacesApi.getAll();
         const { data } = response;
 
         if (data && data.length > 0) {
           // Transform data to match component structure
           // Use actual database records and map them to our fixed positions
-          const transformedData = nearbyPlaces.map((initialPlace, index) => {
+          const transformedData = EMPTY_PLACES.map((initialPlace, index) => {
             // Try to find a database record for this position (1-based indexing)
             const dbPlace = data.find(p => p.id === initialPlace.id) || 
                            data[index]; // Fallback to index-based selection
@@ -90,9 +87,9 @@ const NearbyPlacesEditPage = () => {
           setOriginalPlaces(originalState);
         } else {
           // No data in database, use initial state
-          setNearbyPlaces(nearbyPlaces);
+          setNearbyPlaces(EMPTY_PLACES);
           const originalState = {};
-          nearbyPlaces.forEach(place => {
+          EMPTY_PLACES.forEach(place => {
             originalState[place.id] = {
               name: "",
               description: "",
@@ -109,13 +106,12 @@ const NearbyPlacesEditPage = () => {
     };
 
     fetchNearbyPlaces();
-  }, []);
+  }, [showToast]);
 
   // Handle image upload for a specific place
   const handleImageUpload = (placeId, e) => {
     const file = e.target.files[0];
     if (file) {
-      console.log(`Uploading image for place ${placeId}:`, file.name);
       const reader = new FileReader();
       reader.onload = (e) => {
         // Create a completely new image object with unique properties
@@ -125,13 +121,11 @@ const NearbyPlacesEditPage = () => {
           preview: e.target.result
         };
         
-        console.log(`Created new image object for place ${placeId}:`, newImage);
         
         // Update the state with the new image
         setNearbyPlaces(currentPlaces => {
           return currentPlaces.map(place => {
             if (place.id === placeId) {
-              console.log(`Place ${placeId} matched, updating image`);
               return { 
                 ...place,
                 image: newImage
@@ -155,7 +149,6 @@ const NearbyPlacesEditPage = () => {
   const confirmDelete = async () => {
     setIsDeleting(true);
     const { placeId, type } = imageToDelete;
-    console.log(`Confirming deletion for place ${placeId}, type: ${type}`);
     
     // Validate placeId before proceeding
     if (!placeId || isNaN(parseInt(placeId))) {
@@ -170,28 +163,22 @@ const NearbyPlacesEditPage = () => {
       // Find the place
       const place = nearbyPlaces.find(p => p.id === placeId);
       if (place && place.image) {
-        console.log(`Found place ${placeId} with image:`, place.image);
         
         // Track deleted image for storage + DB cleanup
-        console.log(`Tracking deleted image for place ${placeId}: ${place.image.url}`);
         setDeletedImages(prev => [...prev, { placeId, url: place.image.url }]);
         
         // Optional: Immediate deletion from storage for better UX
         // This ensures images are deleted even if user doesn't click "Save"
-        deleteImageFromStorage(place.image.url, supabase)
+        deleteImageFromStorage(place.image.url)
           .then(result => {
             if (result.success) {
-              console.log('Image deleted from storage successfully');
               // Optionally remove from DB immediately
-              // Validate placeId before making the Supabase call
+              // Validate placeId before updating
               if (!placeId || isNaN(parseInt(placeId))) {
-                console.error('Invalid place ID for Supabase update:', placeId);
+                console.error('Invalid place ID for update:', placeId);
                 return Promise.resolve();
               }
-              return supabase
-                .from('nearby_places')
-                .update({ image_url: null })
-                .eq('id', parseInt(placeId));
+              return nearbyPlacesApi.update(parseInt(placeId), { image_url: null });
             } else {
               console.error('Failed to delete image from storage:', result.error);
               return Promise.resolve();
@@ -246,14 +233,6 @@ const NearbyPlacesEditPage = () => {
     });
   };
 
-  // Show toast notification
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: '' });
-    }, 3000);
-  };
-
   // Open save dialog
   const openSaveDialog = (e) => {
     e.preventDefault();
@@ -285,8 +264,7 @@ const NearbyPlacesEditPage = () => {
           const uploadResult = await updateImage(
             place.image.file, 
             place.image.isExisting ? place.image.url : null, 
-            'nearby-places',
-            supabase
+            'nearby-places'
           );
           
           if (uploadResult.success) {
@@ -328,7 +306,6 @@ const NearbyPlacesEditPage = () => {
 
           if (existingData && existingData.id) {
             // Update existing record
-            console.log(`Updating existing record for place ${place.id}`);
             try {
               await nearbyPlacesApi.update(place.id, placeData);
               operationSuccess = true;
@@ -342,7 +319,6 @@ const NearbyPlacesEditPage = () => {
             }
           } else {
             // Insert new record with specific ID
-            console.log(`Inserting new record for place ${place.id}`);
             try {
               await nearbyPlacesApi.create({
                 id: parseInt(place.id),
@@ -410,10 +386,9 @@ const NearbyPlacesEditPage = () => {
       // Clean up deleted images
       for (const deletedImage of deletedImages) {
         if (deletedImage.imageUrl) {
-          // Use centralized image service for deletion - pass supabase client
-          const result = await deleteImageFromStorage(deletedImage.imageUrl, supabase);
+          // Use centralized image service for deletion
+          const result = await deleteImageFromStorage(deletedImage.imageUrl);
           if (result.success) {
-            console.log('Deleted image from storage:', deletedImage.imageUrl);
           } else {
             console.error('Failed to delete image from storage:', result.error);
           }
@@ -453,8 +428,7 @@ const NearbyPlacesEditPage = () => {
           const uploadResult = await updateImage(
             place.image.file, 
             place.image.isExisting ? place.image.url : null, 
-            'nearby-places',
-            supabase
+            'nearby-places'
           );
           
           if (uploadResult.success) {
@@ -493,7 +467,6 @@ const NearbyPlacesEditPage = () => {
 
           if (existingData && existingData.id) {
             // Update existing record
-            console.log(`Updating existing record for place ${place.id}`);
             try {
               await nearbyPlacesApi.update(place.id, placeData);
               operationSuccess = true;
@@ -508,7 +481,6 @@ const NearbyPlacesEditPage = () => {
             }
           } else {
             // Insert new record with specific ID
-            console.log(`Inserting new record for place ${place.id}`);
             try {
               await nearbyPlacesApi.create({
                 id: parseInt(place.id),
@@ -581,10 +553,9 @@ const NearbyPlacesEditPage = () => {
       // Clean up deleted images
       for (const deletedImage of deletedImages) {
         if (deletedImage.imageUrl) {
-          // Use centralized image service for deletion - pass supabase client
-          const result = await deleteImageFromStorage(deletedImage.imageUrl, supabase);
+          // Use centralized image service for deletion
+          const result = await deleteImageFromStorage(deletedImage.imageUrl);
           if (result.success) {
-            console.log('Deleted image from storage:', deletedImage.imageUrl);
           } else {
             console.error('Failed to delete image from storage:', result.error);
           }
@@ -616,21 +587,10 @@ const NearbyPlacesEditPage = () => {
   const activePlace = nearbyPlaces.find(place => place.id === activeTab);
   
   // Debug: Log the current state
-  console.log('Current nearbyPlaces state:', nearbyPlaces);
-  console.log('Active tab:', activeTab);
-  console.log('Active place:', activePlace);
   
-  // Debug: Log each place's image to see if they're shared
-  nearbyPlaces.forEach((place, index) => {
-    console.log(`Place ${place.id} image:`, place.image);
-    if (place.image) {
-      console.log(`Place ${place.id} image ID:`, place.image.id);
-    }
-  });
 
   // Handle image removal (when user clicks the X button)
   const removeImage = (placeId) => {
-    console.log(`Removing image for place ${placeId}`);
     
     // Validate placeId before proceeding
     if (!placeId || isNaN(parseInt(placeId))) {
@@ -643,26 +603,21 @@ const NearbyPlacesEditPage = () => {
     
     if (place?.image?.isExisting && place.image.url) {
       // Track deleted image for storage + DB cleanup
-      console.log(`Tracking deleted image for place ${placeId}: ${place.image.url}`);
       setDeletedImages(prev => [...prev, { placeId, url: place.image.url }]);
       
       // Optional: Immediate deletion from storage for better UX
       // This ensures images are deleted even if user doesn't click "Save"
-      deleteImageFromStorage(place.image.url, supabase)
+      deleteImageFromStorage(place.image.url)
         .then(result => {
           if (result.success) {
-            console.log('Image deleted from storage successfully');
             // Optionally remove from DB immediately
-            // Validate placeId before making the Supabase call
+            // Validate placeId before updating
             if (!placeId || isNaN(parseInt(placeId))) {
-              console.error('Invalid place ID for Supabase update:', placeId);
-              showToast('Error: Invalid place ID for Supabase update', 'error');
+              console.error('Invalid place ID for update:', placeId);
+              showToast('Error: Invalid place ID for update', 'error');
               return Promise.resolve();
             }
-            return supabase
-              .from('nearby_places')
-              .update({ image_url: null })
-              .eq('id', parseInt(placeId));
+            return nearbyPlacesApi.update(parseInt(placeId), { image_url: null });
           } else {
             console.error('Failed to delete image from storage:', result.error);
             return Promise.resolve();
@@ -728,10 +683,11 @@ const NearbyPlacesEditPage = () => {
             <div className="space-y-4">
               {/* Place Name */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-place-name" className="block text-sm font-medium text-gray-700 mb-1">
                   Place Name
                 </label>
                 <input
+                  id="field-place-name"
                   type="text"
                   value={activePlace.name}
                   onChange={(e) => handleInputChange(activePlace.id, 'name', e.target.value)}
@@ -742,10 +698,11 @@ const NearbyPlacesEditPage = () => {
               
               {/* Place Description */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-description" className="block text-sm font-medium text-gray-700 mb-1">
                   Description
                 </label>
                 <textarea
+                  id="field-description"
                   value={activePlace.description}
                   onChange={(e) => handleInputChange(activePlace.id, 'description', e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#0A3D2E] focus:border-transparent"
@@ -756,9 +713,9 @@ const NearbyPlacesEditPage = () => {
               
               {/* Image Upload Section */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <p className="block text-sm font-medium text-gray-700 mb-1">
                   Images (Max 1)
-                </label>
+                </p>
                 
                 {/* Image Preview Area */}
                 {activePlace.image && (
@@ -767,12 +724,14 @@ const NearbyPlacesEditPage = () => {
                       {/* Debug: Show which place this image belongs to */}
                       <div className="text-xs text-gray-500 mb-1">Place {activePlace.id}</div>
                       <div className="text-xs text-gray-500 mb-1">Image ID: {activePlace.image.id}</div>
-                      <img 
+                      <Photo
+                        width={320}
+                        height={128}
                         src={activePlace.image.preview || activePlace.image.url} 
                         alt={`Preview for place ${activePlace.id}`} 
-                        className="w-full h-32 object-cover rounded-lg"
+                        className="w-full h-32 rounded-lg"
                       />
-                      <button
+                      <button aria-label="Delete this picture"
                         type="button"
                         onClick={() => openDeleteDialog(activePlace.id, 'image')}
                         className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
@@ -821,15 +780,7 @@ const NearbyPlacesEditPage = () => {
       </div>
 
       {/* Toast Notification */}
-      {toast.show && (
-        <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-opacity duration-300 ${
-          toast.type === 'success' 
-            ? 'bg-green-500 text-white' 
-            : 'bg-red-500 text-white'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      {toast}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmationDialog

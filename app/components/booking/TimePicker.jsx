@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 
 const TimePicker = ({ selectedTime, onTimeSelect, isCheckInTime = false }) => {
   // Parse the selected time or default to 12:00 PM
@@ -73,21 +73,6 @@ const TimePicker = ({ selectedTime, onTimeSelect, isCheckInTime = false }) => {
     : Array.from({ length: 12 }, (_, i) => String(i + 1)); // 1-12 for all hours
   const minuteOptions = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
-  // Update local state when selectedTime prop changes
-  useEffect(() => {
-    const { hours: newHours, minutes: newMinutes, period: newPeriod } = parseTime(selectedTime);
-    setHours(newHours);
-    setMinutes(newMinutes);
-    setPeriod(newPeriod);
-  }, [selectedTime]);
-
-  const handleTimeChange = () => {
-    const timeString = `${hours}:${minutes} ${period}`;
-    if (onTimeSelect) {
-      onTimeSelect(timeString);
-    }
-  };
-
   const handleApplyTime = () => {
     const timeString = `${hours}:${minutes} ${period}`;
     if (onTimeSelect) {
@@ -97,12 +82,13 @@ const TimePicker = ({ selectedTime, onTimeSelect, isCheckInTime = false }) => {
 
   return (
     <div className="flex flex-col items-center justify-center p-6 bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-2xl w-72 border border-gray-200 z-50">
-      <h2 className="text-lg font-semibold mb-4 text-gray-800">Select Time</h2>
+      <p className="text-lg font-semibold mb-4 text-gray-800">Select Time</p>
       
       <div className="flex items-center justify-center space-x-3 mb-4">
         {/* Hours */}
         <div className="relative">
           <select
+            aria-label="Hour"
             value={hours}
             onChange={(e) => setHours(e.target.value)}
             className="w-16 h-12 px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-center font-medium text-gray-800 shadow-sm transition-all duration-200 appearance-none cursor-pointer hover:border-blue-300"
@@ -123,6 +109,7 @@ const TimePicker = ({ selectedTime, onTimeSelect, isCheckInTime = false }) => {
         {/* Minutes */}
         <div className="relative">
           <select
+            aria-label="Minute"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
             className="w-16 h-12 px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-center font-medium text-gray-800 shadow-sm transition-all duration-200 appearance-none cursor-pointer hover:border-blue-300"
@@ -141,6 +128,7 @@ const TimePicker = ({ selectedTime, onTimeSelect, isCheckInTime = false }) => {
         {/* AM/PM */}
         <div className="relative">
           <select
+            aria-label="AM or PM"
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
             className="w-16 h-12 px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-center font-medium text-gray-800 shadow-sm transition-all duration-200 appearance-none cursor-pointer hover:border-blue-300"
@@ -170,6 +158,7 @@ const TimePicker = ({ selectedTime, onTimeSelect, isCheckInTime = false }) => {
 
       {/* Apply Button */}
       <button
+        type="button"
         onClick={handleApplyTime}
         className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-800 transition-all duration-300 shadow-lg hover:shadow-xl flex items-center justify-center transform hover:-translate-y-0.5"
       >

@@ -39,7 +39,7 @@ export default function AdminLoginPage() {
       const data = await response.json();
 
       if (data.success) {
-        login({ ...data.admin, isAdmin: true }, data.token, data.expiresAt);
+        login({ ...data.admin, isAdmin: true });
         router.push('/secure-portal-z8q1k4f9d0');
         router.refresh();
       } else {

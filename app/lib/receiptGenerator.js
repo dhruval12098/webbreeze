@@ -184,7 +184,7 @@ export const generateReceiptPDF = async (booking, user) => {
   doc.setFontSize(9);
   doc.setFont(undefined, 'normal');
   doc.setTextColor(...textSecondary);
-  const paymentStatus = booking.booking_status?.charAt(0).toUpperCase() + booking.booking_status?.slice(1) || 'Pending';
+  const paymentStatus = booking.payment_status === 'success' ? 'Paid' : 'Not paid';
   doc.text(`Payment Status: ${paymentStatus}`, margin + 3, y + 22);
 
   y += 35;

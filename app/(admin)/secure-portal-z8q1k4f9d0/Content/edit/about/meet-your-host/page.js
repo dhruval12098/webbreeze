@@ -1,15 +1,14 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { Trash2 } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
+import useToast from "../../../../components/common/useToast";
 import { updateImage } from '@/app/lib/imageService';
 import { meetHostApi } from '@/app/lib/apiClient';
-import { supabase } from '@/app/lib/supabaseClient';
-import { useAuth } from "../../../../../../context/AuthContext";
 
 const MeetYourHostEditPage = () => {
-  const { token } = useAuth();
   const [hostData, setHostData] = useState({
     title: "",
     description: "",
@@ -18,14 +17,14 @@ const MeetYourHostEditPage = () => {
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [previousImageUrl, setPreviousImageUrl] = useState(null);
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+  const { toast, showToast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
 
   // Load existing data from API
   useEffect(() => {
     const fetchHostData = async () => {
       try {
-        const response = await meetHostApi.get(token);
+        const response = await meetHostApi.get();
         const { data } = response;
 
         if (data) {
@@ -44,7 +43,7 @@ const MeetYourHostEditPage = () => {
     };
 
     fetchHostData();
-  }, []);
+  }, [showToast]);
 
   // Handle image upload
   const handleImageUpload = (e) => {
@@ -79,14 +78,6 @@ const MeetYourHostEditPage = () => {
     showToast('Image removed successfully!', 'success');
   };
 
-  // Show toast notification
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: '' });
-    }, 3000);
-  };
-
   // Handle input changes
   const handleInputChange = (field, value) => {
     setHostData(prev => ({
@@ -117,8 +108,7 @@ const MeetYourHostEditPage = () => {
           const imageResult = await updateImage(
             hostData.image.file, 
             previousImageUrl, 
-            'about/meet-hosts',
-            supabase
+            'about/meet-hosts'
           );
           
           if (!imageResult.success) {
@@ -140,7 +130,7 @@ const MeetYourHostEditPage = () => {
       };
 
       // Save using API client
-      await meetHostApi.update(hostSectionData, token);
+      await meetHostApi.update(hostSectionData);
 
       // Update previous image URL
       setPreviousImageUrl(hostSectionData.image_url);
@@ -176,10 +166,11 @@ const MeetYourHostEditPage = () => {
         <form className="space-y-6" onSubmit={openSaveDialog}>
           {/* Title */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="field-title" className="block text-sm font-medium text-gray-700 mb-1">
               Title
             </label>
             <input
+              id="field-title"
               type="text"
               value={hostData.title}
               onChange={(e) => handleInputChange('title', e.target.value)}
@@ -190,10 +181,11 @@ const MeetYourHostEditPage = () => {
           
           {/* Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label htmlFor="field-description" className="block text-sm font-medium text-gray-700 mb-1">
               Description
             </label>
             <textarea
+              id="field-description"
               value={hostData.description}
               onChange={(e) => handleInputChange('description', e.target.value)}
               rows={4}
@@ -204,21 +196,23 @@ const MeetYourHostEditPage = () => {
           
           {/* Image Upload */}
           <div>
-            <div className="mb-2 text-sm text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+            <div className="mb-2 text-sm text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
               <strong>Note:</strong> After deleting images, please save changes to prevent accumulation in data storage.
             </div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <p className="block text-sm font-medium text-gray-700 mb-1">
               Profile Image
-            </label>
+            </p>
             
             {hostData.image ? (
               <div className="relative inline-block">
-                <img 
+                <Photo
+                  width={128}
+                  height={128}
                   src={hostData.image.preview || hostData.image.url} 
                   alt="Profile preview" 
-                  className="w-32 h-32 object-cover rounded-lg"
+                  className="w-32 h-32 rounded-lg"
                 />
-                <button
+                <button aria-label="Delete this picture"
                   type="button"
                   onClick={openDeleteDialog}
                   className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
@@ -240,7 +234,7 @@ const MeetYourHostEditPage = () => {
                   className="cursor-pointer text-gray-600 hover:text-gray-800"
                 >
                   <p>Click to upload profile image</p>
-                  <p className="text-sm text-gray-500 mt-2">PNG, JPG up to 5MB</p>
+                  <p className="text-sm text-gray-500 mt-2">PNG, JPG up to 4MB</p>
                 </label>
               </div>
             )}
@@ -259,15 +253,7 @@ const MeetYourHostEditPage = () => {
       </div>
 
       {/* Toast Notification */}
-      {toast.show && (
-        <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-opacity duration-300 ${
-          toast.type === 'success' 
-            ? 'bg-green-500 text-white' 
-            : 'bg-red-500 text-white'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      {toast}
 
       {/* Delete Confirmation Dialog */}
       <ConfirmationDialog

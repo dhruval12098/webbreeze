@@ -1,26 +1,19 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { X, Plus, Trash2 } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
-import { supabase } from '@/app/lib/supabaseClient';
+import useToast from "../../../../components/common/useToast";
 import { updateImage, deleteImageFromStorage } from '@/app/lib/imageService';
 import { roomApi } from '@/app/lib/apiClient';
-import { useAuth } from "../../../../../../context/AuthContext";
-
-// Debug the Supabase client import
-console.log('Supabase client imported:', supabase);
-if (supabase) {
-  console.log('Supabase client has storage property:', !!supabase.storage);
-}
 
 const RoomDetailsEditPage = () => {
-  const { token } = useAuth();
   const [activeTab, setActiveTab] = useState("details"); // Default to details tab
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [imageToDelete, setImageToDelete] = useState(null);
-  const [toast, setToast] = useState({ show: false, message: '', type: '' }); // Add toast state for notifications
+  const { toast, showToast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   
@@ -41,13 +34,12 @@ const RoomDetailsEditPage = () => {
     description: "",
     images: Array(5).fill(null)
   });
-  const [hasChanges, setHasChanges] = useState(false);
 
   // Load existing data from API
   useEffect(() => {
     const fetchRoomData = async () => {
       try {
-        const response = await roomApi.getAll(token);
+        const response = await roomApi.getAll();
         const { data } = response;
 
         if (data && data.length > 0) {
@@ -97,7 +89,7 @@ const RoomDetailsEditPage = () => {
     };
 
     fetchRoomData();
-  }, []);
+  }, [showToast]);
 
   // Handle image upload for room details (specific to each slot)
   const handleImageUpload = (e, index) => {
@@ -119,13 +111,6 @@ const RoomDetailsEditPage = () => {
     }
   };
 
-  // Show toast notification
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: '' });
-    }, 3000);
-  };
   
   // Helper function to check if an image has changed
   const isImageChanged = (current, original) => {
@@ -161,13 +146,9 @@ const RoomDetailsEditPage = () => {
       return isImageChanged(current, original);
     });
     
-    setHasChanges(textFieldsChanged || imagesChanged);
+    return textFieldsChanged || imagesChanged;
   };
-  
-  // Update hasChanges when roomDetails change
-  useEffect(() => {
-    checkForChanges();
-  }, [roomDetails]);
+  const hasChanges = checkForChanges();
 
   // Open delete confirmation dialog
   const openDeleteDialog = (index) => {
@@ -183,15 +164,11 @@ const RoomDetailsEditPage = () => {
         // CRITICAL FIX: Use previousImageUrls instead of current image URL
         const urlToDelete = previousImageUrls[imageToDelete];
         
-        console.log('Attempting to delete image at index:', imageToDelete);
-        console.log('URL to delete from previousImageUrls:', urlToDelete);
         
         // If image exists in storage, delete it immediately
         if (urlToDelete) {
-          console.log('Deleting image from storage:', urlToDelete);
           
-          const deleteResult = await deleteImageFromStorage(urlToDelete, supabase);
-          console.log('Delete result:', deleteResult);
+          const deleteResult = await deleteImageFromStorage(urlToDelete);
           
           if (!deleteResult.success) {
             console.error('Failed to delete image from storage:', deleteResult.error);
@@ -202,7 +179,7 @@ const RoomDetailsEditPage = () => {
           // Also update the database to remove the URL reference immediately
           try {
             // Get the current room data
-            const response = await roomApi.getAll(token);
+            const response = await roomApi.getAll();
             const { data: existingData } = response;
             
             if (existingData && existingData.length > 0) {
@@ -212,16 +189,13 @@ const RoomDetailsEditPage = () => {
               updateData[imageFieldNames[imageToDelete]] = null;
               
               // Update the database
-              await roomApi.update(existingData[0].id, updateData, token);
-              console.log('Database updated to remove image reference');
+              await roomApi.update(existingData[0].id, updateData);
             }
           } catch (dbError) {
             console.error('Error updating database:', dbError);
             showToast('Image deleted from storage but failed to update database: ' + dbError.message, 'error');
             // Don't return here - we still want to update the UI even if DB update fails
           }
-        } else {
-          console.log('No URL found in previousImageUrls, skipping storage deletion');
         }
 
         // Remove from local state
@@ -318,8 +292,7 @@ const RoomDetailsEditPage = () => {
         const result = await updateImage(
           current.file,
           null,            // 🚫 do NOT pass old URL here anymore
-          'rooms',
-          supabase
+          'rooms'
         );
         
         if (!result.success) {
@@ -331,7 +304,7 @@ const RoomDetailsEditPage = () => {
 
         // 🧹 Delete the old image AFTER successful upload
         if (oldUrl) {
-          await deleteImageFromStorage(oldUrl, supabase);
+          await deleteImageFromStorage(oldUrl);
         }
       }
       
@@ -349,15 +322,15 @@ const RoomDetailsEditPage = () => {
       };
 
       // Check if record exists
-      const response = await roomApi.getAll(token);
+      const response = await roomApi.getAll();
       const { data: existingData } = response;
       
       if (existingData && existingData.length > 0) {
         // Update existing record
-        await roomApi.update(existingData[0].id, roomData, token);
+        await roomApi.update(existingData[0].id, roomData);
       } else {
         // Insert new record
-        await roomApi.create(roomData, token);
+        await roomApi.create(roomData);
       }
 
       // Update previous image URLs
@@ -438,10 +411,11 @@ const RoomDetailsEditPage = () => {
             <div className="space-y-6">
               {/* Title */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-title" className="block text-sm font-medium text-gray-700 mb-1">
                   Title
                 </label>
                 <input
+                  id="field-title"
                   type="text"
                   value={roomDetails.title}
                   onChange={(e) => handleRoomDetailsChange('title', e.target.value)}
@@ -452,10 +426,11 @@ const RoomDetailsEditPage = () => {
               
               {/* Label */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-label" className="block text-sm font-medium text-gray-700 mb-1">
                   Label
                 </label>
                 <input
+                  id="field-label"
                   type="text"
                   value={roomDetails.label}
                   onChange={(e) => handleRoomDetailsChange('label', e.target.value)}
@@ -466,10 +441,11 @@ const RoomDetailsEditPage = () => {
               
               {/* Price */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-price" className="block text-sm font-medium text-gray-700 mb-1">
                   Price
                 </label>
                 <input
+                  id="field-price"
                   type="text"
                   value={roomDetails.price}
                   onChange={(e) => handleRoomDetailsChange('price', e.target.value)}
@@ -480,10 +456,11 @@ const RoomDetailsEditPage = () => {
               
               {/* Description */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-description" className="block text-sm font-medium text-gray-700 mb-1">
                   Description
                 </label>
                 <textarea
+                  id="field-description"
                   value={roomDetails.description}
                   onChange={(e) => handleRoomDetailsChange('description', e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#0A3D2E] focus:border-transparent"
@@ -494,24 +471,26 @@ const RoomDetailsEditPage = () => {
               
               {/* Image Upload Section - 5 Separate Uploaders */}
               <div>
-                <div className="mb-2 text-sm text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                <div className="mb-2 text-sm text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
                   <strong>Note:</strong> After deleting images, please save changes to prevent accumulation in data storage.
                 </div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <p className="block text-sm font-medium text-gray-700 mb-1">
                   Room Images (5 slots)
-                </label>
+                </p>
                 
                 <div className="grid grid-cols-5 gap-4">
                   {roomDetails.images.map((image, index) => (
                     <div key={index} className="relative">
                       {image ? (
                         <div className="relative">
-                          <img 
+                          <Photo
+                            width={320}
+                            height={128}
                             src={image.preview || image.url} 
                             alt={`Room image ${index + 1}`} 
-                            className="w-full h-32 object-cover rounded-lg"
+                            className="w-full h-32 rounded-lg"
                           />
-                          <button
+                          <button aria-label="Delete this picture"
                             type="button"
                             onClick={() => openDeleteDialog(index)}
                             className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
@@ -607,15 +586,7 @@ const RoomDetailsEditPage = () => {
       />
       
       {/* Toast Notification */}
-      {toast.show && (
-        <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-opacity duration-300 ${
-          toast.type === 'success' 
-            ? 'bg-green-500 text-white' 
-            : 'bg-red-500 text-white'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      {toast}
     </div>
   );
 };

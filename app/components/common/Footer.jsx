@@ -7,6 +7,8 @@ import Link from 'next/link'
 const Toast = ({ message, type, isVisible, onClose }) => {
   return (
     <div
+      role="status"
+      inert={!isVisible}
       className={`absolute mt-3 left-0 transform transition-all duration-500 ease-out max-w-xs ${
         isVisible ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0 pointer-events-none'
       }`}
@@ -14,7 +16,7 @@ const Toast = ({ message, type, isVisible, onClose }) => {
       <div
         className={`px-4 py-3 rounded-lg shadow-lg border backdrop-blur-sm ${
           type === 'success'
-            ? 'bg-green-600/90 border-green-300 text-white'
+            ? 'bg-green-700 border-green-300 text-white'
             : 'bg-red-900/90 border-red-600 text-red-100'
         }`}
       >
@@ -34,8 +36,10 @@ const Toast = ({ message, type, isVisible, onClose }) => {
             <p className="text-sm font-medium">{message}</p>
           </div>
           <button
+            type="button"
+            aria-label="Close this message"
             onClick={onClose}
-            className="ml-3 text-gray-400 hover:text-white transition-colors duration-200 flex-shrink-0"
+            className="ml-3 text-white/80 hover:text-white transition-colors duration-200 flex-shrink-0"
           >
             <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
@@ -97,15 +101,11 @@ const Footer = () => {
       });
 
       if (response.ok) {
-        showToast("Thank you for subscribing!", 'success');
+        showToast("Almost done: please open the link we have just emailed you.", 'success');
         e.target.reset(); // Reset form
       } else {
         const data = await response.json();
-        if (response.status === 409) {
-          showToast("You are already subscribed to our newsletter!", 'info');
-        } else {
-          showToast(data.error || "Something went wrong. Please try again.", 'error');
-        }
+        showToast(data.error || "Something went wrong. Please try again.", 'error');
       }
     } catch (err) {
       showToast(`Error: ${err.message}`, 'error');
@@ -137,13 +137,16 @@ const Footer = () => {
               <input
                 type="email"
                 name="email"
+                aria-label="Email address for the newsletter"
+                autoComplete="email"
                 placeholder="Email"
                 className="bg-transparent flex-1 py-2 px-2 text-white placeholder-white/60 focus:outline-none text-sm sm:text-base"
                 style={{ fontFamily: "Plus Jakarta Sans" }}
                 required
               />
               <button 
-                type="submit" 
+                type="submit"
+                aria-label="Subscribe to the newsletter"
                 className={`text-white p-1 transition-all duration-300 ${
                   isRinging ? 'animate-bounce' : 'hover:scale-110'
                 }`}
@@ -166,6 +169,10 @@ const Footer = () => {
               </button>
             </form>
             
+            <p className="mt-2 text-xs text-white/80 max-w-xs" style={{ fontFamily: "Plus Jakarta Sans" }}>
+              You get an email to confirm first, and can unsubscribe at any time. See our <Link href="/privacy" className="underline">Privacy Policy</Link>.
+            </p>
+
             {/* Toast Notification */}
             <Toast
               message={toast.message}
@@ -177,43 +184,44 @@ const Footer = () => {
         </div>
 
         {/* Top Right - Navigation Links */}
-        <nav 
+        <nav
+          aria-label="Footer"
           className="flex flex-col space-y-2 sm:space-y-3 text-base sm:text-lg"
           style={{ fontFamily: "Plus Jakarta Sans" }}
         >
           <Link href="/" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Home
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
           <Link href="/room" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Room
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
           <Link href="/gallery" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Gallery
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
           <Link href="/contact" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Contact
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
           <Link href="/reviews" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Reviews
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
           <Link href="/about" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             About
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
@@ -248,13 +256,13 @@ const Footer = () => {
             >
               <a href="https://wa.me/919961672656" target="_blank" rel="noopener noreferrer" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
                 Whatsapp
-                <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                   ↗
                 </span>
               </a>
-              <a href="http://instagram.com/breezeandgrains/?hl=en" target="_blank" rel="noopener noreferrer" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
+              <a href="https://www.instagram.com/breezeandgrains/" target="_blank" rel="noopener noreferrer" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
                 Instagram
-                <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                   ↗
                 </span>
               </a>
@@ -269,23 +277,23 @@ const Footer = () => {
             <div className="w-full lg:w-auto border-t border-white/30 pt-3 sm:pt-4 space-y-2">
               <Link href="/terms" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Terms & Conditions
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
           <Link href="/privacy" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Privacy Policy
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
           <Link href="/cancellation" className="text-white hover:text-white group transition-colors duration-300 relative pr-4">
             Cancellation Policy
-            <span className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            <span aria-hidden className="absolute right-0 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
               ↗
             </span>
           </Link>
-              <p className="text-white/60">© 2025 Breeze & Grains</p>
+              <p className="text-white/80" suppressHydrationWarning>© {new Date().getFullYear()} Breeze & Grains</p>
             </div>
           </div>
         </div>

@@ -14,7 +14,9 @@ const ProgressBar = ({ active = 1, onBack }) => {
     <div className="flex items-center gap-2 md:gap-4 mb-6 md:mb-10 w-full">
       {/* Back Button */}
       {active > 1 && onBack && (
-        <button 
+        <button
+          type="button"
+          aria-label="Back to the previous step"
           onClick={() => onBack(active - 1)}
           className="flex items-center gap-1 text-sm text-[#594B00] hover:text-[#173A00] mr-2 md:mr-4"
         >
@@ -28,7 +30,7 @@ const ProgressBar = ({ active = 1, onBack }) => {
         {steps.map((step, index) => (
           <React.Fragment key={step.id}>
             {/* Step Circle */}
-            <div className="flex flex-col items-center relative">
+            <div className="flex flex-col items-center relative" aria-current={step.id === active ? "step" : undefined}>
               <div className={`w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center text-xs font-medium z-10 relative
                 ${step.id < active 
                   ? "bg-[#594B00] text-white" 
@@ -39,7 +41,7 @@ const ProgressBar = ({ active = 1, onBack }) => {
                 {step.id}
               </div>
               <span className={`text-[10px] md:text-xs mt-1 md:mt-2 absolute top-7 md:top-8 whitespace-nowrap ${
-                step.id <= active ? "text-[#594B00] font-medium" : "text-[#594B00]/70"
+                step.id <= active ? "text-[#594B00] font-medium" : "text-[#594B00]"
               }`}>
                 {step.label}
               </span>

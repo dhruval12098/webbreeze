@@ -1,11 +1,10 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { X, Trash2, Plus } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
-import { guestReviewsApi } from "@/app/lib/apiClient";
-import { uploadImageToStorage } from "@/app/lib/imageService";
-import { supabase } from "@/app/lib/supabaseClient";
+import { guestReviewsApi, loadAll } from "@/app/lib/apiClient";
 import { toast } from "react-toastify";
 
 const GuestReviewsEditPage = () => {
@@ -29,24 +28,18 @@ const GuestReviewsEditPage = () => {
     const fetchReviews = async () => {
       try {
         setLoading(true);
-        const response = await guestReviewsApi.getAll();
-        
-        if (response.success) {
-          // Map the API response to match the component's expected structure
-          const formattedReviews = response.data.map(review => ({
-            id: review.id,
-            reviewerName: review.reviewer_name,
-            designation: review.designation,
-            reviewText: review.review_text,
-            rating: review.rating,
-            date: review.date,
-            image: review.image_url
-          }));
-          setReviews(formattedReviews);
-        } else {
-          setError(response.error || "Failed to fetch reviews");
-          toast.error("Failed to load reviews: " + (response.error || "Unknown error"));
-        }
+        const reviews = await loadAll('/api/guest-reviews');
+        // Map the API response to match the component's expected structure
+        const formattedReviews = reviews.map(review => ({
+          id: review.id,
+          reviewerName: review.reviewer_name,
+          designation: review.designation,
+          reviewText: review.review_text,
+          rating: review.rating,
+          date: review.date,
+          image: review.image_url
+        }));
+        setReviews(formattedReviews);
       } catch (err) {
         setError(err.message || "An error occurred while fetching reviews");
         toast.error("Error loading reviews: " + err.message);
@@ -70,10 +63,10 @@ const GuestReviewsEditPage = () => {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
-      // Check file size (maximum 5MB)
+      // Check file size (maximum 4MB)
       const fileSizeInMB = file.size / (1024 * 1024);
-      if (fileSizeInMB > 5) {
-        toast.error(`File exceeds maximum size of 5MB`);
+      if (fileSizeInMB > 4) {
+        toast.error(`File exceeds maximum size of 4MB`);
         return;
       }
       
@@ -146,29 +139,16 @@ const GuestReviewsEditPage = () => {
     }
 
     try {
-      let imageUrl = null;
-      
-      // Upload image if provided
-      if (newReview.image && newReview.image.file) {
-        const uploadResult = await uploadImageToStorage(newReview.image.file, 'guest-reviews', supabase);
-        if (uploadResult.success) {
-          imageUrl = uploadResult.publicUrl;
-        } else {
-          throw new Error(uploadResult.error || "Failed to upload image");
-        }
-      }
-
       // Prepare review data
       const reviewData = {
         reviewer_name: newReview.reviewerName,
         designation: newReview.designation,
         review_text: newReview.reviewText,
         rating: parseInt(newReview.rating),
-        date: new Date().toISOString().split('T')[0],
-        image_url: imageUrl
+        date: new Date().toISOString().split('T')[0]
       };
 
-      const response = await guestReviewsApi.create(reviewData);
+      const response = await guestReviewsApi.create(reviewData, newReview.image?.file);
       
       if (response.success && response.data && response.data.length > 0) {
         // Format the new review to match the component's structure
@@ -305,7 +285,7 @@ const GuestReviewsEditPage = () => {
                   </td>
                   <td className="py-4 px-6 text-sm text-gray-500">{review.date}</td>
                   <td className="py-4 px-6 text-sm">
-                    <button
+                    <button type="button" aria-label={`Delete the review by ${review.reviewer_name || review.reviewerName || 'this guest'}`}
                       onClick={() => openDeleteDialog(review.id)}
                       className="text-red-500 hover:text-red-700"
                     >
@@ -346,10 +326,11 @@ const GuestReviewsEditPage = () => {
         message={
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="field-reviewer-name" className="block text-sm font-medium text-gray-700 mb-1">
                 Reviewer Name *
               </label>
               <input
+                id="field-reviewer-name"
                 type="text"
                 value={newReview.reviewerName}
                 onChange={(e) => handleInputChange('reviewerName', e.target.value)}
@@ -358,10 +339,11 @@ const GuestReviewsEditPage = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="field-designation" className="block text-sm font-medium text-gray-700 mb-1">
                 Designation *
               </label>
               <input
+                id="field-designation"
                 type="text"
                 value={newReview.designation}
                 onChange={(e) => handleInputChange('designation', e.target.value)}
@@ -370,10 +352,11 @@ const GuestReviewsEditPage = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="field-review-content" className="block text-sm font-medium text-gray-700 mb-1">
                 Review Content *
               </label>
               <textarea
+                id="field-review-content"
                 value={newReview.reviewText}
                 onChange={(e) => handleInputChange('reviewText', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0A3D2E] focus:border-transparent"
@@ -382,10 +365,11 @@ const GuestReviewsEditPage = () => {
               ></textarea>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="field-rating" className="block text-sm font-medium text-gray-700 mb-1">
                 Rating *
               </label>
               <select
+                id="field-rating"
                 value={newReview.rating}
                 onChange={(e) => handleInputChange('rating', e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0A3D2E] focus:border-transparent"
@@ -399,17 +383,19 @@ const GuestReviewsEditPage = () => {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <p className="block text-sm font-medium text-gray-700 mb-1">
                 Review Image (Optional)
-              </label>
+              </p>
               {newReview.image ? (
                 <div className="relative inline-block">
-                  <img 
+                  <Photo
+                    width={64}
+                    height={64}
                     src={newReview.image.preview} 
                     alt="Review preview" 
-                    className="w-16 h-16 object-cover rounded-lg"
+                    className="w-16 h-16 rounded-lg"
                   />
-                  <button
+                  <button aria-label="Remove the picture"
                     type="button"
                     onClick={removeImage}
                     className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
@@ -431,7 +417,7 @@ const GuestReviewsEditPage = () => {
                     className="cursor-pointer text-gray-600 hover:text-gray-800 text-sm"
                   >
                     <div>Click to upload image</div>
-                    <div className="text-xs text-gray-500 mt-1">PNG, JPG up to 5MB</div>
+                    <div className="text-xs text-gray-500 mt-1">PNG, JPG up to 4MB</div>
                   </label>
                 </div>
               )}

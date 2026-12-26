@@ -3,45 +3,38 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "init-gallery": "node init-gallery-table-simple.js",
-    "init-newsletter": "node create-newsletter-table.js"
+    "test": "node tests/offline/run.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.4.2",
-    "@react-three/postprocessing": "^3.0.4",
     "@studio-freight/lenis": "^1.0.42",
     "@supabase/supabase-js": "^2.87.1",
     "bcryptjs": "^3.0.3",
-    "dotenv": "^17.2.3",
-    "framer-motion": "^12.23.25",
     "googleapis": "^169.0.0",
-    "gsap": "^3.13.0",
-    "html2canvas": "^1.4.1",
-    "jsonwebtoken": "^9.0.3",
-    "jspdf": "^3.0.4",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.556.0",
-    "next": "^16.0.10",
-    "node-fetch": "^3.3.2",
-    "nodemailer": "^7.0.12",
-    "postprocessing": "^6.38.0",
+    "next": "^16.5.3",
+    "nodemailer": "^11.4.0",
     "razorpay": "^2.9.6",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "react-icons": "^5.5.0",
     "react-toastify": "^11.0.5",
-    "swiper": "^12.0.3",
     "three": "^0.181.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.0.5",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4"
   }
 }

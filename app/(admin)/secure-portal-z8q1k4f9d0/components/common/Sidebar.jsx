@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -44,8 +45,10 @@ const Sidebar = ({ collapsed, onToggle }) => {
         <div className="flex flex-col items-start">
           {!isCollapsed ? (
             <>
-              <img 
-                src="/logo.svg" 
+              <Image
+                src="/logo.svg"
+                width={1806}
+                height={242}
                 alt="Logo" 
                 className="w-44 object-contain mt-2"
               />
@@ -62,6 +65,8 @@ const Sidebar = ({ collapsed, onToggle }) => {
         </div>
 
         <button
+          type="button"
+          aria-label={isCollapsed ? "Show the full menu" : "Make the menu narrow"}
           onClick={handleToggle}
           className="
             w-8 h-8 mt-1
@@ -86,6 +91,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
           <Link
             key={idx}
             href={item.path}
+            aria-label={isCollapsed ? item.name : undefined}
             className={`
               flex items-center gap-3 px-3 py-2.5 rounded-xl 
               text-white/90 hover:bg-white/10 transition-all
@@ -100,8 +106,8 @@ const Sidebar = ({ collapsed, onToggle }) => {
 
       {/* FOOTER */}
       {!isCollapsed && (
-        <div className="mt-auto text-xs text-white/60 px-6 py-5">
-          © 2025 Admin UI
+        <div className="mt-auto text-xs text-white/90 px-6 py-5">
+          Breeze & Grains admin
         </div>
       )}
     </aside>

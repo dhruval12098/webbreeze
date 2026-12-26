@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { Search, Bell, LogOut } from "lucide-react";
+import { LogOut, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 
@@ -33,41 +33,17 @@ const Header = () => {
       {/* RIGHT SECTION */}
       <div className="flex items-center gap-6">
 
-        {/* Search Bar */}
-        <div className="relative">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
-            type="text"
-            placeholder="Search..."
-            className="
-              w-56 h-10 pl-10 pr-3 rounded-xl bg-neutral-100
-              border border-neutral-200 text-sm
-              focus:outline-none focus:ring-2 focus:ring-black/10 
-            "
-          />
-        </div>
-
-        {/* Notification Icon */}
-        <button className="relative hover:text-neutral-900 text-neutral-600 transition">
-          <Bell size={20} />
-          <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full" />
-        </button>
-
         {/* Profile Image and Logout */}
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-neutral-300 overflow-hidden cursor-pointer">
-            {/* Placeholder avatar */}
-            <img 
-              src="https://via.placeholder.com/100" 
-              alt="profile"
-              className="w-full h-full object-cover" 
-            />
+          <div className="w-10 h-10 rounded-full bg-neutral-300 text-neutral-600 flex items-center justify-center">
+            <User size={20} />
           </div>
           <button 
             onClick={handleLogout}
             disabled={isLoggingOut}
             className="p-2 rounded-lg hover:bg-neutral-100 transition-colors text-neutral-600 disabled:opacity-50"
             title="Logout"
+            aria-label="Log out"
           >
             <LogOut size={20} />
           </button>

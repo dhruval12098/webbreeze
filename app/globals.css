@@ -1,6 +1,6 @@
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplayRegular.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplayRegular.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -8,7 +8,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplayItalic.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplayItalic.woff2') format('woff2');
   font-weight: normal;
   font-style: italic;
   font-display: swap;
@@ -16,7 +16,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplayBold.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplayBold.woff2') format('woff2');
   font-weight: bold;
   font-style: normal;
   font-display: swap;
@@ -24,7 +24,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplayBoldItalic.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplayBoldItalic.woff2') format('woff2');
   font-weight: bold;
   font-style: italic;
   font-display: swap;
@@ -32,7 +32,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplaySemibold.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplaySemibold.woff2') format('woff2');
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -40,7 +40,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplaySemiboldItalic.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplaySemiboldItalic.woff2') format('woff2');
   font-weight: 600;
   font-style: italic;
   font-display: swap;
@@ -48,7 +48,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplayMedium.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplayMedium.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -56,7 +56,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplayMediumItalic.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplayMediumItalic.woff2') format('woff2');
   font-weight: 500;
   font-style: italic;
   font-display: swap;
@@ -64,7 +64,7 @@
 
 @font-face {
   font-family: 'Playfair Display';
-  src: url('/PlayfairDisplayExtrabold.ttf') format('truetype');
+  src: url('./fonts/PlayfairDisplayExtrabold.woff2') format('woff2');
   font-weight: 800;
   font-style: normal;
   font-display: swap;
@@ -72,7 +72,7 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans';
-  src: url('/PlusJakartaSans-Regular.ttf') format('truetype');
+  src: url('./fonts/PlusJakartaSans-Regular.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -80,7 +80,7 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans';
-  src: url('/PlusJakartaSans-Bold.ttf') format('truetype');
+  src: url('./fonts/PlusJakartaSans-Bold.woff2') format('woff2');
   font-weight: bold;
   font-style: normal;
   font-display: swap;
@@ -88,7 +88,7 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans';
-  src: url('/PlusJakartaSans-SemiBold.ttf') format('truetype');
+  src: url('./fonts/PlusJakartaSans-SemiBold.woff2') format('woff2');
   font-weight: 600;
   font-style: normal;
   font-display: swap;
@@ -96,7 +96,7 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans';
-  src: url('/PlusJakartaSans-Medium.ttf') format('truetype');
+  src: url('./fonts/PlusJakartaSans-Medium.woff2') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -104,7 +104,7 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans';
-  src: url('/PlusJakartaSans-Light.ttf') format('truetype');
+  src: url('./fonts/PlusJakartaSans-Light.woff2') format('woff2');
   font-weight: 300;
   font-style: normal;
   font-display: swap;
@@ -112,7 +112,7 @@
 
 @font-face {
   font-family: 'Plus Jakarta Sans';
-  src: url('/PlusJakartaSans-ExtraBold.ttf') format('truetype');
+  src: url('./fonts/PlusJakartaSans-ExtraBold.woff2') format('woff2');
   font-weight: 800;
   font-style: normal;
   font-display: swap;
@@ -121,6 +121,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light; /* the design has no dark version */
   --background: #ffffff;
   --foreground: #171717;
   --font-playfair: 'Playfair Display', serif;
@@ -135,12 +136,6 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
   background: var(--background);
@@ -172,4 +167,134 @@ body {
 * {
   scrollbar-width: thin;
   scrollbar-color: #d1d5db transparent;
+}
+
+/* Entrances: the overview cards slide in from the right, the texts over the boat rise up */
+.slide-in {
+  animation: slide-in 1.1s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.rise-in {
+  animation: rise-in 1.2s cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+
+@keyframes slide-in {
+  from { transform: translateX(100vw); }
+}
+
+@keyframes rise-in {
+  from { transform: translateY(40px); opacity: 0; clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0); }
+}
+
+/* For people who asked their device for less movement. Toastify closes its notices when its own animation ends, so it keeps it. */
+@media (prefers-reduced-motion: reduce) {
+  *:not([class*='Toastify']), *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Shows where the keyboard is. White and gold together, so it is visible on light and dark backgrounds. */
+:focus-visible {
+  outline: 2px solid #ffffff;
+  box-shadow: 0 0 0 4px #594B00;
+}
+
+#content:focus, dialog:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #594B00;
+  color: #ffffff;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* The big title in the backwaters scene */
+@font-face {
+  font-family: 'Anton';
+  src: url('./fonts/Anton.woff2') format('woff2');
+  font-display: swap;
+}
+
+.canal-title {
+  position: absolute;
+  inset-inline: 2.2vw;
+  top: 9vh;
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  font-size: min(18.4vw, 42vh);
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: #fffaf0;
+}
+
+.canal-line {
+  position: absolute;
+  left: 2.4vw;
+  top: calc(9vh + min(18.4vw, 42vh));
+  max-width: min(22rem, 60vw);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(20 30 30 / 0.55), 0 0 18px rgb(20 30 30 / 0.65);
+}
+
+/* A soft shade without edges, so the small text can be read on a pale sky */
+.canal-line::before {
+  content: '';
+  position: absolute;
+  inset: -2.5rem -4rem -2.5rem -6rem;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(18 30 30 / 0.5), rgb(18 30 30 / 0.3) 55%, transparent);
+}
+
+/* One text sinks away softly before the next one comes up */
+.canal-change {
+  transition: opacity 0.9s ease 0.5s, filter 0.9s ease 0.5s, transform 1.1s ease 0.5s;
+}
+
+.canal-away {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translateY(14px) skewX(-3deg);
+  transition-delay: 0s;
+}
+
+/* The 3D scene measures where the titles stand, so they never move */
+.canal-title {
+  transform: none;
+}
+
+@media (max-width: 639px) {
+  .canal-title {
+    display: block;
+    font-size: min(39vw, 24vh);
+  }
+
+  .canal-title span {
+    display: block;
+    width: max-content;
+  }
+
+  .canal-line {
+    top: calc(9vh + min(39vw, 24vh) * 1.95);
+    max-width: 78vw;
+  }
 }

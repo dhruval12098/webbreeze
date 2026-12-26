@@ -9,22 +9,18 @@
  * @param {string} method - HTTP method (GET, POST, PUT, DELETE)
  * @param {object} data - Data to send with the request (for POST/PUT)
  * @param {object} headers - Additional headers to include
- * @param {string} token - Optional admin token for authentication
  * @returns {Promise<object>} - The response data
  */
-async function apiCall(url, method = 'GET', data = null, headers = {}, token = null) {
+async function apiCall(url, method = 'GET', data = null, headers = {}) {
   // Ensure we're using the correct base URL for API calls
   const apiUrl = url.startsWith('/') ? url : `/${url}`;
   
-  // Prepare headers with authentication if token is provided
+  // The browser sets its own header for forms with files
+  const isForm = data instanceof FormData;
   const finalHeaders = {
-    'Content-Type': 'application/json',
+    ...(isForm ? {} : { 'Content-Type': 'application/json' }),
     ...headers
   };
-  
-  if (token) {
-    finalHeaders['Authorization'] = `Bearer ${token}`;
-  }
   
   const config = {
     method,
@@ -32,28 +28,14 @@ async function apiCall(url, method = 'GET', data = null, headers = {}, token = n
   };
 
   if (data) {
-    config.body = JSON.stringify(data);
+    config.body = isForm ? data : JSON.stringify(data);
   }
 
   try {
-    console.log(`Making API call to ${apiUrl} with config:`, config);
     const response = await fetch(apiUrl, config);
-    console.log(`Received response from ${apiUrl}:`, response.status, response.statusText);
     
     // Handle different response status codes
     if (!response.ok) {
-      // Special handling for authentication errors during testing phase
-      if (response.status === 401) {
-        const errorData = await response.json().catch(() => ({ error: 'Unauthorized: No active session' }));
-        console.warn('Authentication error (likely in test mode):', errorData.error);
-        // Return a mock success response during testing when not authenticated
-        if (process.env.NODE_ENV === 'development') {
-          console.warn('Returning mock response for testing purposes');
-          return { success: true, data: {} };
-        }
-        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-      }
-      
       const errorData = await response.json().catch(() => ({}));
       throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
     }
@@ -65,26 +47,24 @@ async function apiCall(url, method = 'GET', data = null, headers = {}, token = n
     
     // Try to parse JSON, but handle cases where there might be no content
     const responseData = await response.json().catch(() => ({}));
-    console.log(`Parsed response data from ${apiUrl}:`, responseData);
     return responseData;
   } catch (error) {
-    // Provide more detailed error information
-    console.error(`API call failed for ${apiUrl}:`, error);
-    console.error(`Error name: ${error.name}`);
-    console.error(`Error message: ${error.message}`);
-    
-    // Check if this is a network error
-    if (error instanceof TypeError && error.message === 'fetch failed') {
-      console.error('This appears to be a network-level error. Possible causes:');
-      console.error('- CORS issues');
-      console.error('- Network connectivity problems');
-      console.error('- Server not running or unreachable');
-      console.error('- Browser extensions interfering with requests');
-    }
-    
-    console.error(`Stack trace: ${error.stack}`);
+    console.error(`API call failed for ${apiUrl}:`, error.message);
     throw error;
   }
+}
+
+/**
+ * Reads a list that the server hands out in pages (server/list.js), page after page
+ */
+export async function loadAll(url) {
+  const rows = new Map(); // by id, because a new row moves the others one place while we are reading
+  for (let page = 1, more = true; more; page++) {
+    const result = await apiCall(`${url}?page=${page}`);
+    result.data.forEach((row) => rows.set(row.id, row));
+    more = result.more;
+  }
+  return [...rows.values()];
 }
 
 /**
@@ -92,19 +72,19 @@ async function apiCall(url, method = 'GET', data = null, headers = {}, token = n
  */
 export const roomApi = {
   // Get all rooms
-  getAll: (token = null) => apiCall('/api/rooms', 'GET', null, {}, token),
+  getAll: () => apiCall('/api/rooms', 'GET', null),
   
   // Get a specific room by ID
-  getById: (id, token = null) => apiCall(`/api/rooms/${id}`, 'GET', null, {}, token),
+  getById: (id) => apiCall(`/api/rooms/${id}`, 'GET', null),
   
   // Create a new room
-  create: (roomData, token = null) => apiCall('/api/rooms', 'POST', roomData, {}, token),
+  create: (roomData) => apiCall('/api/rooms', 'POST', roomData),
   
   // Update a room by ID
-  update: (id, roomData, token = null) => apiCall(`/api/rooms/${id}`, 'PUT', roomData, {}, token),
+  update: (id, roomData) => apiCall(`/api/rooms/${id}`, 'PUT', roomData),
   
   // Delete a room by ID
-  delete: (id, token = null) => apiCall(`/api/rooms/${id}`, 'DELETE', null, {}, token)
+  delete: (id) => apiCall(`/api/rooms/${id}`, 'DELETE', null)
 };
 
 /**
@@ -112,10 +92,10 @@ export const roomApi = {
  */
 export const heroSectionApi = {
   // Get hero section data
-  get: (token = null) => apiCall('/api/hero-section', 'GET', null, {}, token),
+  get: () => apiCall('/api/hero-section', 'GET', null),
   
   // Update hero section data
-  update: (data, token = null) => apiCall('/api/hero-section', 'POST', data, {}, token)
+  update: (data) => apiCall('/api/hero-section', 'POST', data)
 };
 
 /**
@@ -123,19 +103,27 @@ export const heroSectionApi = {
  */
 export const nearbyPlacesApi = {
   // Get all nearby places
-  getAll: (token = null) => apiCall('/api/nearby-places', 'GET', null, {}, token),
+  getAll: () => apiCall('/api/nearby-places', 'GET', null),
   
   // Get a specific nearby place by ID
-  getById: (id, token = null) => apiCall(`/api/nearby-places/${id}`, 'GET', null, {}, token),
+  getById: (id) => apiCall(`/api/nearby-places/${id}`, 'GET', null),
   
   // Create a new nearby place
-  create: (placeData, token = null) => apiCall('/api/nearby-places', 'POST', placeData, {}, token),
+  create: (placeData) => apiCall('/api/nearby-places', 'POST', placeData),
   
   // Update a nearby place by ID
-  update: (id, placeData, token = null) => apiCall(`/api/nearby-places/${id}`, 'PUT', placeData, {}, token),
+  update: (id, placeData) => apiCall(`/api/nearby-places/${id}`, 'PUT', placeData),
   
   // Delete a nearby place by ID
-  delete: (id, token = null) => apiCall(`/api/nearby-places/${id}`, 'DELETE', null, {}, token)
+  delete: (id) => apiCall(`/api/nearby-places/${id}`, 'DELETE', null)
+};
+
+/**
+ * About text API functions
+ */
+export const aboutTextApi = {
+  // Get the text at the top of the About page
+  get: () => apiCall('/api/about-text')
 };
 
 /**
@@ -143,10 +131,10 @@ export const nearbyPlacesApi = {
  */
 export const ourStoryApi = {
   // Get our story section data
-  get: (token = null) => apiCall('/api/our-story', 'GET', null, {}, token),
+  get: () => apiCall('/api/our-story', 'GET', null),
   
   // Update our story section data
-  update: (data, token = null) => apiCall('/api/our-story', 'POST', data, {}, token)
+  update: (data) => apiCall('/api/our-story', 'POST', data)
 };
 
 /**
@@ -154,43 +142,43 @@ export const ourStoryApi = {
  */
 export const meetHostApi = {
   // Get meet host section data
-  get: (token = null) => apiCall('/api/meet-host', 'GET', null, {}, token),
+  get: () => apiCall('/api/meet-host', 'GET', null),
   
   // Update meet host section data
-  update: (data, token = null) => apiCall('/api/meet-host', 'POST', data, {}, token)
+  update: (data) => apiCall('/api/meet-host', 'POST', data)
 };
 
 /**
  * Guest Reviews API functions
  */
 export const guestReviewsApi = {
-  // Get all guest reviews
-  getAll: (params = {}, token = null) => {
-    const queryParams = new URLSearchParams(params).toString();
-    const url = queryParams ? `/api/guest-reviews?${queryParams}` : '/api/guest-reviews';
-    return apiCall(url, 'GET', null, {}, token);
+  // Get the newest guest reviews
+  getAll: () => apiCall('/api/guest-reviews'),
+  
+  // Create a new guest review, with an optional photo file
+  create: (reviewData, photo = null) => {
+    if (!photo) return apiCall('/api/guest-reviews', 'POST', reviewData);
+    const form = new FormData();
+    for (const [name, value] of Object.entries(reviewData)) form.append(name, value);
+    form.append('photo', photo);
+    return apiCall('/api/guest-reviews', 'POST', form);
   },
   
-  // Get a specific guest review by ID
-  getById: (id, token = null) => apiCall(`/api/guest-reviews/${id}`, 'GET', null, {}, token),
-  
-  // Create a new guest review
-  create: (reviewData, token = null) => apiCall('/api/guest-reviews', 'POST', reviewData, {}, token),
-  
-  // Update a guest review by ID
-  update: (id, reviewData, token = null) => apiCall(`/api/guest-reviews/${id}`, 'PUT', reviewData, {}, token),
-  
   // Delete a guest review by ID
-  delete: (id, token = null) => apiCall(`/api/guest-reviews/${id}`, 'DELETE', null, {}, token)
+  delete: (id) => apiCall(`/api/guest-reviews/${id}`, 'DELETE', null)
 };
 
 /**
- * Image API functions
+ * Image API functions (admin only)
  */
 export const imageApi = {
-  // Delete an image by URL
-  delete: (imageUrl, token = null) => apiCall('/api/images/delete', 'DELETE', { imageUrl }, {}, token)
-  // Note: Image upload is more complex and typically handled directly in components
+  upload: (file, folder) => {
+    const form = new FormData();
+    form.append('image', file);
+    form.append('folder', folder);
+    return apiCall('/api/images', 'POST', form);
+  },
+  delete: (imageUrl) => apiCall('/api/images', 'DELETE', { imageUrl })
 };
 
 /**
@@ -198,16 +186,16 @@ export const imageApi = {
  */
 export const amenitiesApi = {
   // Get all amenities
-  getAll: (token = null) => apiCall('/api/amenities', 'GET', null, {}, token),
+  getAll: () => apiCall('/api/amenities', 'GET', null),
   
   // Create a new amenity
-  create: (amenityData, token = null) => apiCall('/api/amenities', 'POST', amenityData, {}, token),
+  create: (amenityData) => apiCall('/api/amenities', 'POST', amenityData),
   
   // Update an amenity by ID
-  update: (id, amenityData, token = null) => apiCall(`/api/amenities/${id}`, 'PUT', amenityData, {}, token),
+  update: (id, amenityData) => apiCall(`/api/amenities/${id}`, 'PUT', amenityData),
   
   // Delete an amenity by ID
-  delete: (id, token = null) => apiCall(`/api/amenities/${id}`, 'DELETE', null, {}, token)
+  delete: (id) => apiCall(`/api/amenities/${id}`, 'DELETE', null)
 };
 
 /**
@@ -215,8 +203,5 @@ export const amenitiesApi = {
  */
 export const adminMetricsApi = {
   // Get dashboard metrics for admin
-  getMetrics: (token) => {
-    const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-    return apiCall('/api/admin/metrics', 'GET', null, headers);
-  }
+  getMetrics: () => apiCall('/api/admin/metrics')
 };

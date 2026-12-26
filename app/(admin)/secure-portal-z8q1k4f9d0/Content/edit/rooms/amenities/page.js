@@ -1,15 +1,14 @@
 "use client";
 
+import Photo from '@/components/common/Photo';
 import React, { useState, useEffect } from "react";
 import { X, Plus, Trash2 } from "lucide-react";
 import ConfirmationDialog from "../../../../components/common/ConfirmationDialog";
-import { supabase } from '@/app/lib/supabaseClient';
+import useToast from "../../../../components/common/useToast";
 import { uploadImageToStorage, deleteImageFromStorage } from '@/app/lib/imageService';
-import { useAuth } from '@/app/context/AuthContext';
 import { amenitiesApi } from '@/app/lib/apiClient';
 
 const RoomAmenitiesEditPage = () => {
-  const { token } = useAuth();
   const [amenitiesList, setAmenitiesList] = useState([]);
   const [newAmenity, setNewAmenity] = useState({
     icon: null,
@@ -19,7 +18,7 @@ const RoomAmenitiesEditPage = () => {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [amenityToDelete, setAmenityToDelete] = useState(null);
-  const [toast, setToast] = useState({ show: false, message: '', type: '' });
+  const { toast, showToast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -27,14 +26,11 @@ const RoomAmenitiesEditPage = () => {
   useEffect(() => {
     const fetchAmenities = async () => {
       try {
-        console.log('Fetching amenities from API...');
-        const result = await amenitiesApi.getAll(token);
-        console.log('Amenities API response:', result);
+        const result = await amenitiesApi.getAll();
         
         const { data, success } = result;
         
         if (success && data) {
-          console.log('Processing amenities data:', data);
           // Transform data to match component state structure
           const transformedAmenities = data.map(amenity => ({
             id: amenity.id,
@@ -42,7 +38,6 @@ const RoomAmenitiesEditPage = () => {
             title: amenity.title,
             description: amenity.description
           }));
-          console.log('Transformed amenities:', transformedAmenities);
           setAmenitiesList(transformedAmenities);
         } else {
           // Handle case where there might be an error in the response
@@ -58,7 +53,7 @@ const RoomAmenitiesEditPage = () => {
     };
 
     fetchAmenities();
-  }, []);
+  }, [showToast]);
 
   // Handle new amenity input changes
   const handleNewAmenityChange = (field, value) => {
@@ -75,7 +70,7 @@ const RoomAmenitiesEditPage = () => {
       // Check file size (maximum 2MB)
       const fileSizeInMB = file.size / (1024 * 1024);
       if (fileSizeInMB > 2) {
-        alert(`File exceeds maximum size of 2MB`);
+        showToast('This file is larger than 2 MB', 'error');
         return;
       }
       
@@ -103,11 +98,9 @@ const RoomAmenitiesEditPage = () => {
 
   // Add new amenity to the list
   const addAmenity = async () => {
-    console.log('Adding amenity:', newAmenity);
     
     // Check if required fields are filled
     if (!newAmenity.title || !newAmenity.description) {
-      console.log('Validation failed: title or description missing');
       showToast('Please fill in both title and description', 'error');
       return;
     }
@@ -117,17 +110,13 @@ const RoomAmenitiesEditPage = () => {
       
       // Upload icon if present
       if (newAmenity.icon && newAmenity.icon.file) {
-        console.log('Uploading icon...');
         const uploadResult = await uploadImageToStorage(
           newAmenity.icon.file, 
-          'amenities', 
-          supabase
+          'amenities'
         );
-        console.log('Upload result:', uploadResult);
         
         if (uploadResult.success) {
           iconUrl = uploadResult.publicUrl;
-          console.log('Icon uploaded successfully:', iconUrl);
         } else {
           throw new Error(uploadResult.error);
         }
@@ -140,10 +129,8 @@ const RoomAmenitiesEditPage = () => {
         description: newAmenity.description
       };
       
-      console.log('Sending amenity data to API:', amenityData);
       
-      const result = await amenitiesApi.create(amenityData, token);
-      console.log('API response:', result);
+      const result = await amenitiesApi.create(amenityData);
       
       if (result.success) {
         // The Supabase insert operation returns the inserted data
@@ -151,22 +138,18 @@ const RoomAmenitiesEditPage = () => {
         let newAmenityId;
         if (result.data && result.data.length > 0) {
           newAmenityId = result.data[0].id;
-          console.log('New amenity ID:', newAmenityId);
         } else {
           // If no data returned, we need to fetch the newly created amenity
           // This is a fallback approach
-          console.log('No data returned from API, fetching all amenities...');
           const fetchResponse = await fetch('/api/amenities');
           const fetchResult = await fetchResponse.json();
           if (fetchResult.success && fetchResult.data && fetchResult.data.length > 0) {
             // Get the last added amenity (assuming it's the one we just added)
             const lastAmenity = fetchResult.data[fetchResult.data.length - 1];
             newAmenityId = lastAmenity.id;
-            console.log('Found new amenity ID from list:', newAmenityId);
           } else {
             // Fallback ID generation
             newAmenityId = Date.now();
-            console.log('Using fallback ID:', newAmenityId);
           }
         }
         
@@ -210,11 +193,11 @@ const RoomAmenitiesEditPage = () => {
       try {
         // Delete icon from storage if present
         if (amenityToDelete.icon && amenityToDelete.icon.url) {
-          await deleteImageFromStorage(amenityToDelete.icon.url, supabase);
+          await deleteImageFromStorage(amenityToDelete.icon.url);
         }
         
-        // Delete from database using the amenities API with admin token
-        const result = await amenitiesApi.delete(amenityToDelete.id, token);
+        // Delete from database using the amenities API
+        const result = await amenitiesApi.delete(amenityToDelete.id);
         
         if (result.success) {
           setAmenitiesList(prev => prev.filter(amenity => amenity.id !== amenityToDelete.id));
@@ -233,14 +216,6 @@ const RoomAmenitiesEditPage = () => {
     }
   };
 
-  // Show toast notification
-  const showToast = (message, type = 'success') => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: '', type: '' });
-    }, 3000);
-  };
-
   // Open save confirmation dialog
   const openSaveDialog = (e) => {
     e.preventDefault();
@@ -256,7 +231,7 @@ const RoomAmenitiesEditPage = () => {
     try {
       // In this implementation, amenities are saved individually when added
       // So "Save Changes" just confirms all changes are saved and refreshes the list
-      const result = await amenitiesApi.getAll(token);
+      const result = await amenitiesApi.getAll();
       const { data, success } = result;
       
       if (success && data) {
@@ -301,28 +276,30 @@ const RoomAmenitiesEditPage = () => {
         <form className="space-y-6" onSubmit={openSaveDialog}>
           {/* Create Amenity Section */}
           <div className="border border-gray-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-[#0A3D2E] mb-4">
+            <h2 className="text-lg font-semibold text-[#0A3D2E] mb-4">
               Create New Amenity
-            </h3>
+            </h2>
             
             <div className="space-y-4">
               {/* Icon Upload */}
               <div>
-                <div className="mb-2 text-sm text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                <div className="mb-2 text-sm text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
                   <strong>Note:</strong> After deleting images, please save changes to prevent accumulation in data storage.
                 </div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <p className="block text-sm font-medium text-gray-700 mb-1">
                   Icon
-                </label>
+                </p>
                 
                 {newAmenity.icon ? (
                   <div className="relative inline-block">
-                    <img 
+                    <Photo
+                      width={64}
+                      height={64}
                       src={newAmenity.icon.preview} 
                       alt="Icon preview" 
-                      className="w-16 h-16 object-cover rounded-lg"
+                      className="w-16 h-16 rounded-lg"
                     />
-                    <button
+                    <button aria-label="Remove the icon"
                       type="button"
                       onClick={removeIcon}
                       className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
@@ -354,10 +331,11 @@ const RoomAmenitiesEditPage = () => {
               
               {/* Title */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-title" className="block text-sm font-medium text-gray-700 mb-1">
                   Title
                 </label>
                 <input
+                  id="field-title"
                   type="text"
                   value={newAmenity.title}
                   onChange={(e) => handleNewAmenityChange('title', e.target.value)}
@@ -368,10 +346,11 @@ const RoomAmenitiesEditPage = () => {
               
               {/* Description */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="field-description" className="block text-sm font-medium text-gray-700 mb-1">
                   Description
                 </label>
                 <textarea
+                  id="field-description"
                   value={newAmenity.description}
                   onChange={(e) => handleNewAmenityChange('description', e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#0A3D2E] focus:border-transparent"
@@ -394,7 +373,7 @@ const RoomAmenitiesEditPage = () => {
           
           {/* Amenities List */}
           <div>
-            <div className="mb-2 text-sm text-amber-600 bg-amber-50 p-2 rounded-lg border border-amber-200">
+            <div className="mb-2 text-sm text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
               <strong>Note:</strong> After deleting images, please save changes to prevent accumulation in data storage.
             </div>
             <h3 className="text-lg font-semibold text-[#0A3D2E] mb-4">
@@ -411,14 +390,16 @@ const RoomAmenitiesEditPage = () => {
                     <div className="flex gap-4">
                       {/* Icon */}
                       {amenity.icon ? (
-                        <img 
+                        <Photo
+                          width={48}
+                          height={48}
                           src={amenity.icon.url || amenity.icon.preview} 
                           alt="Amenity icon" 
-                          className="w-12 h-12 object-cover rounded-lg"
+                          className="w-12 h-12 rounded-lg"
                         />
                       ) : (
                         <div className="bg-gray-100 rounded-lg w-12 h-12 flex items-center justify-center">
-                          <span className="text-gray-400">Icon</span>
+                          <span className="text-gray-600">Icon</span>
                         </div>
                       )}
                       
@@ -432,7 +413,7 @@ const RoomAmenitiesEditPage = () => {
                       </div>
                     </div>
                     
-                    <button
+                    <button aria-label={`Delete ${amenity.title}`}
                       type="button"
                       onClick={() => openDeleteDialog(amenity)}
                       className="text-red-500 hover:text-red-700"
@@ -502,15 +483,7 @@ const RoomAmenitiesEditPage = () => {
       />
       
       {/* Toast Notification */}
-      {toast.show && (
-        <div className={`fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg z-50 transition-opacity duration-300 ${
-          toast.type === 'success' 
-            ? 'bg-green-500 text-white' 
-            : 'bg-red-500 text-white'
-        }`}>
-          {toast.message}
-        </div>
-      )}
+      {toast}
     </div>
   );
 };

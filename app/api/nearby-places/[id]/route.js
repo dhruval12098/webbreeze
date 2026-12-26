@@ -1,97 +1,29 @@
-import { supabase } from '@/app/lib/supabaseClient';
-// Removed unused authentication import
+import { db } from '@/server/db';
+import { fail, json, pick, route, serverError } from '@/server/http';
+import { adminRoute } from '@/server/session';
+import { PLACE_FIELDS } from '@/server/fields';
 
-// GET /api/nearby-places/[id] - Get a specific nearby place by ID
-export async function GET(request, { params }) {
-  try {
-    // Properly await the params promise
-    const { id } = await params;
-    
-    const { data, error } = await supabase
-      .from('nearby_places')
-      .select('*')
-      .eq('id', id)
-      .single();
+export const GET = route(async (request, { params }) => {
+  const { id } = await params;
+  const { data, error } = await db.from('nearby_places').select('*').eq('id', id).maybeSingle();
+  if (error || !data) return fail('Place not found', 404);
+  return json({ success: true, data });
+});
 
-    if (error) {
-      return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: 404, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+// Changes only the fields that were sent; creates the place if the ID does not exist yet.
+export const PUT = adminRoute(async (request, { params }) => {
+  const id = Number((await params).id);
+  if (!Number.isInteger(id)) return fail('Invalid place ID');
+  const values = pick(await request.json(), PLACE_FIELDS);
+  let { data, error } = await db.from('nearby_places').update({ ...values, updated_at: new Date().toISOString() }).eq('id', id).select();
+  if (!error && !data.length) ({ data, error } = await db.from('nearby_places').insert([{ ...values, id }]).select());
+  if (error) return serverError(error, 'Saving nearby place');
+  return json({ success: true, data });
+});
 
-    return new Response(
-      JSON.stringify({ success: true, data }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-}
-
-// PUT /api/nearby-places/[id] - Update a specific nearby place by ID
-export async function PUT(request, { params }) {
-  try {
-    // Properly await the params promise
-    const { id } = await params;
-    const body = await request.json();
-    
-    // Ensure the ID in the body matches the URL parameter
-    const updatedBody = { ...body, id: parseInt(id) };
-    
-    const { data, error } = await supabase
-      .from('nearby_places')
-      .upsert(updatedBody, { onConflict: 'id' })
-      .select(); // Add select() to return the upserted data
-
-    if (error) {
-      return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, data }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-};
-
-// DELETE /api/nearby-places/[id] - Delete a specific nearby place by ID
-export async function DELETE(request, { params }) {
-  try {
-    // Properly await the params promise
-    const { id } = await params;
-    
-    const { data, error } = await supabase
-      .from('nearby_places')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      return new Response(
-        JSON.stringify({ success: false, error: error.message }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({ success: true, message: 'Nearby place deleted successfully' }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
-  } catch (error) {
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
-  }
-};
+export const DELETE = adminRoute(async (request, { params }) => {
+  const { id } = await params;
+  const { error } = await db.from('nearby_places').delete().eq('id', id);
+  if (error) return serverError(error, 'Deleting nearby place');
+  return json({ success: true, message: 'Nearby place deleted successfully' });
+});
