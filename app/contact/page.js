@@ -11,11 +11,11 @@ export const metadata = pageMeta({
 
 export default function Page() {
   return (
-    <>
+    <div className="page-flow">
       <Breadcrumb name="Contact" path="/contact" />
       <BusinessData />
       {/* FIRST SECTION — Image + Bottom-left Gradient */}
-      <div className="w-full min-h-[400px] md:min-h-screen relative overflow-hidden rounded-b-3xl">
+      <div className="w-full min-h-[400px] md:min-h-[80vh] relative overflow-hidden rounded-b-3xl">
 
         {/* Background Image */}
         <Photo src="/image/image5.jpg" sizes="100vw" loading="eager" fetchPriority="high" />
@@ -45,8 +45,8 @@ export default function Page() {
       </div>
 
       {/* SECOND SECTION */}
-      <div className="w-full bg-white py-16 px-6 md:px-12 lg:px-24 my-20">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
+      <div className="section">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-(--space-block)">
           
           {/* PHONE */}
           <div>
@@ -106,6 +106,6 @@ export default function Page() {
 
       {/* ENQUIRY SECTION */}
       <Enquiry />
-    </>
+    </div>
   );
 }

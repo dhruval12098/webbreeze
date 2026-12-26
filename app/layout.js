@@ -26,6 +26,9 @@ export const metadata = {
   }
 };
 
+// Tells the browser before the styles arrive that there is no dark version
+export const viewport = { colorScheme: "only light" };
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en">

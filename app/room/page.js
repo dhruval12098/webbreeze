@@ -17,11 +17,11 @@ export default async function Page() {
   const [room, amenities, description, { reviews, average }] = await Promise.all([getRoom(), getAmenities(), getDescription(), getReviews(20)]);
 
   return (
-    <>
+    <div className="page-flow">
       <Breadcrumb name="Room" path="/room" />
       <RoomView room={room} amenities={amenities} />
       <Description {...description} />
       <ReviewSection reviews={reviews} average={average} />
-    </>
+    </div>
   );
 }

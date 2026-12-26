@@ -14,17 +14,18 @@ const watch = (changed) => {
 export const useReducedMotion = () => useSyncExternalStore(watch, () => window.matchMedia(QUERY).matches, () => false);
 
 // Shows the next item every `ms`. It starts paused for people who asked for less movement.
-export function useSlideshow(count, ms) {
+// While `held` it waits, for example because the visitor is reading.
+export function useSlideshow(count, ms, held = false) {
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState(null);
   const playing = count > 1 && (choice ?? !reduced);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || held) return;
     const timer = setTimeout(() => setIndex((i) => (i + 1) % count), ms);
     return () => clearTimeout(timer);
-  }, [playing, index, count, ms]);
+  }, [playing, held, index, count, ms]);
 
   return { index, setIndex, playing, toggle: () => setChoice(!playing), reduced };
 }

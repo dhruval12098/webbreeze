@@ -16,12 +16,12 @@ export default async function Page() {
   const [aboutText, story, hosts] = await Promise.all([getAboutText(), getOurStory(), getHosts()]);
 
   return (
-    <div>
+    <div className="page-flow">
       <Breadcrumb name="About" path="/about" />
       <BusinessData />
 
       {/* ========================= ABOUT SECTION ========================= */}
-      <section className="w-full min-h-screen flex flex-col justify-center px-4 sm:pl-24 py-12">
+      <section className="section pt-(--space-section)">
         <div>
           <h1 
             className="text-5xl sm:text-[70px] leading-none font-jakarta font-medium"
@@ -48,7 +48,7 @@ export default async function Page() {
       </section>
 
       {/* ========================= OUR STORY SECTION ========================= */}
-      <section className="w-[98%] mx-auto min-h-[500px] md:h-screen rounded-3xl relative mt-12 sm:mt-16 overflow-hidden">
+      <section className="w-[98%] mx-auto min-h-[500px] md:h-[85vh] rounded-3xl relative overflow-hidden">
         {/* Background Image - matching enquiry image style */}
         <Photo src={story?.image_url || "/image/image5.jpg"} sizes="98vw" />
 
@@ -74,10 +74,10 @@ export default async function Page() {
       </section>
 
       {/* ========================= MEET YOUR HOSTS SECTION ========================= */}
-      <section className="w-[98%] mx-auto min-h-screen mt-12 sm:mt-20 flex flex-col sm:flex-row items-center justify-between py-8">
+      <section className="section flex flex-col sm:flex-row items-center justify-between gap-(--space-block)">
         
         {/* LEFT TEXT */}
-        <div className="w-full sm:w-1/2 pl-0 sm:pl-10 mb-8 sm:mb-0">
+        <div className="w-full sm:w-1/2">
           <h3 
             className="text-2xl sm:text-[32px] font-serif italic font-normal"
             style={{ color: "#173A00" }}
@@ -112,7 +112,7 @@ export default async function Page() {
       </section>
 
       {/* ========================= LOCATION SECTION ========================= */}
-      <section className="w-[98%] mx-auto h-[400px] sm:h-[500px] mt-12 sm:mt-20 rounded-3xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.15)] relative">
+      <section className="w-[98%] mx-auto h-[400px] sm:h-[500px] rounded-3xl overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.15)] relative">
         {/* Map container with professional styling */}
         <div className="absolute inset-0 bg-[#173A00] rounded-3xl overflow-hidden">
           <MapCard />
@@ -120,9 +120,6 @@ export default async function Page() {
         {/* Subtle border effect */}
         <div className="absolute inset-0 rounded-3xl border border-white/20 pointer-events-none"></div>
       </section>
-
-      {/* Spacer after map section */}
-      <div className="h-20"></div>
 
     </div>
   );

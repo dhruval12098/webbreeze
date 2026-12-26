@@ -189,7 +189,7 @@ export default function RoomView({ room, amenities }) {
 
   if (!room) {
     return (
-      <div className="w-[98%] mx-auto rounded-3xl bg-white min-h-screen px-4 py-12 flex items-center justify-center" style={text}>
+      <div className="section min-h-[50vh] flex items-center justify-center" style={text}>
         The room cannot be booked online at the moment. Please contact us.
       </div>
     );
@@ -205,7 +205,7 @@ export default function RoomView({ room, amenities }) {
 
   return (
     <>
-      <div className="w-[98%] mx-auto rounded-3xl bg-white min-h-screen px-4 md:px-8 lg:px-12 py-12">
+      <div className="section pt-8 md:pt-12">
         {/* WIDE SCREENS */}
         <div className="hidden md:grid md:grid-cols-2 gap-14 items-stretch">
           <div className="flex flex-col">

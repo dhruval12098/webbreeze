@@ -20,7 +20,7 @@ export default async function Home() {
   const [hero, places, { reviews, average }] = await Promise.all([getHero(), getNearbyPlaces(), getReviews(20)]);
 
   return (
-    <div>
+    <div className="page-flow">
       <BusinessData />
       <Hero
         title={hero?.title || "Breeze & Grains"}

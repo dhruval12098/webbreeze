@@ -9,6 +9,7 @@ const Enquiry = () => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [showCalendar, setShowCalendar] = useState(false);
   const [guests, setGuests] = useState("");
+  const [ownNumber, setOwnNumber] = useState(false); // true while the visitor types a number instead of picking one
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -38,7 +39,7 @@ const Enquiry = () => {
         body: JSON.stringify({
           ...formData,
           selected_date: selectedDate,
-          number_of_guests: guests || null
+          number_of_guests: guests ? `${guests} ${guests === "1" ? "Guest" : "Guests"}` : null
         })
       });
       
@@ -55,6 +56,7 @@ const Enquiry = () => {
         });
         setSelectedDate(null);
         setGuests("");
+        setOwnNumber(false);
       } else {
         toast.error(result.error || 'Failed to submit enquiry');
       }
@@ -67,19 +69,19 @@ const Enquiry = () => {
   };
 
   return (
-    <div className="w-[98%] mx-auto rounded-3xl bg-white px-4 md:px-8 lg:px-16 py-12">
+    <div className="section">
       <div className="w-full border rounded-3xl p-3 md:p-4 lg:p-5">
         <div className="flex flex-col md:flex-row gap-6">
 
           {/* LEFT IMAGE */}
-          <div className="rounded-2xl flex-1 relative overflow-hidden" style={{ margin: "3px" }}>
+          <div className="rounded-2xl min-h-64 md:min-h-0 flex-1 relative overflow-hidden" style={{ margin: "3px" }}>
             <Photo src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80" sizes="(min-width: 768px) 45vw, 92vw" />
             <div className="absolute inset-0 bg-gradient-to-tr from-black/80 via-black/40 to-transparent" />
 
-            <div className="absolute bottom-8 left-8 text-white max-w-xs">
+            <div className="absolute bottom-6 left-6 right-6 md:bottom-8 md:left-8 text-white max-w-xs">
               <h2
-                className="text-3xl md:text-4xl italic mb-3"
-                style={{ fontFamily: "Playfair Display" }}
+                className="section-title mb-3"
+                style={{ color: "#fff" }}
               >
                 Enquire Now
               </h2>
@@ -148,17 +150,42 @@ const Enquiry = () => {
                 {selectedDate || 'Select Date'}
               </button>
 
-              <select
-                name="guests"
-                aria-label="Number of guests (optional)"
-                value={guests}
-                onChange={(e) => setGuests(e.target.value)}
-                className={`w-full border-b pb-2 bg-transparent cursor-pointer ${guests ? '' : 'text-gray-500'}`}
-                style={{ fontFamily: "Plus Jakarta Sans" }}
-              >
-                <option value="">Number of Guests</option>
-                {["1 Guest", "2 Guests", "3 Guests", "4 Guests", "5+ Guests"].map((item) => <option key={item} className="text-black">{item}</option>)}
-              </select>
+              <div className="flex gap-4">
+                <select
+                  name="guests"
+                  aria-label="Number of guests (optional)"
+                  value={ownNumber ? "own" : guests}
+                  onChange={(e) => {
+                    const own = e.target.value === "own";
+                    setOwnNumber(own);
+                    setGuests(own ? "" : e.target.value);
+                  }}
+                  className={`flex-1 min-w-0 border-b pb-2 bg-transparent cursor-pointer ${guests || ownNumber ? '' : 'text-gray-500'}`}
+                  style={{ fontFamily: "Plus Jakarta Sans" }}
+                >
+                  <option value="">Number of Guests</option>
+                  {["1", "2", "3", "4", "5", "6"].map((n) => <option key={n} value={n} className="text-black">{n === "1" ? "1 Guest" : `${n} Guests`}</option>)}
+                  <option value="own" className="text-black">Other number</option>
+                </select>
+                {ownNumber && (
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={500}
+                    step={1}
+                    aria-label="Your number of guests"
+                    placeholder="How many?"
+                    value={guests}
+                    onChange={(e) => setGuests(e.target.value)}
+                    // eslint-disable-next-line jsx-a11y/no-autofocus -- it appears because the visitor just asked for it
+                    autoFocus
+                    className="w-2/5 border-b pb-2 focus:outline-none"
+                    style={{ fontFamily: "Plus Jakarta Sans" }}
+                    required
+                  />
+                )}
+              </div>
 
               <textarea
                 name="message"

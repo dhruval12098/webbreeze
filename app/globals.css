@@ -121,11 +121,16 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light; /* the design has no dark version */
+  color-scheme: only light; /* the design has no dark version, and phones in dark mode must not repaint it */
   --background: #ffffff;
   --foreground: #171717;
   --font-playfair: 'Playfair Display', serif;
   --font-jakarta: 'Plus Jakarta Sans', sans-serif;
+
+  /* The spacing of all public pages. They grow with the screen; change them here, not in the sections. */
+  --space-section: clamp(3.5rem, 2.2rem + 5vw, 7rem); /* between two sections, and inside a coloured one */
+  --space-block: clamp(1.5rem, 1.1rem + 1.8vw, 3rem); /* between a heading and what follows */
+  --space-side: clamp(1rem, 0.2rem + 3.6vw, 4rem); /* left and right */
 }
 
 @theme inline {
@@ -141,6 +146,45 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+/* A page is a `page-flow` with sections in it. A section never sets its own outer distance. */
+.page-flow {
+  padding-bottom: var(--space-section);
+}
+
+.page-flow > :not(script) ~ * {
+  margin-top: var(--space-section);
+}
+
+.section {
+  width: 100%;
+  padding-inline: calc(var(--space-side) + 1vw);
+}
+
+/* A section with its own colour or picture */
+.panel {
+  width: 98%;
+  margin-inline: auto;
+  border-radius: 1.5rem;
+  padding: var(--space-section) var(--space-side);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: var(--space-block);
+}
+
+.section-title {
+  font-family: var(--font-playfair);
+  font-style: italic;
+  font-size: clamp(2rem, 1.6rem + 1.8vw, 3rem);
+  line-height: 1.15;
+  color: #594B00;
 }
 
 /* Thin Scrollbar Styling */
@@ -185,6 +229,110 @@ body {
 @keyframes rise-in {
   from { transform: translateY(40px); opacity: 0; clip-path: inset(100% 0 0 0); }
   to { clip-path: inset(0); }
+}
+
+/* The reviews. The new card starts at once; the old one waits until it is touched, then flies out and tilts. */
+.deck {
+  display: grid;
+  justify-content: center;
+  grid-template-columns: min(100%, 34rem);
+}
+
+.deck-card {
+  grid-area: 1 / 1;
+  transition: transform 0.75s cubic-bezier(0.3, 0.9, 0.35, 1), opacity 0.5s ease;
+}
+
+.deck-card[data-place='0'] {
+  z-index: 1;
+}
+
+.deck-card[data-place='1'] {
+  transform: translateX(108%) rotate(2deg) scale(0.94);
+}
+
+.deck-card[data-place='-1'] {
+  transform: translateX(-108%) rotate(-5deg) scale(0.94);
+}
+
+.deck-card[data-place='2'] {
+  transform: translateX(216%) rotate(4deg) scale(0.9);
+  opacity: 0;
+}
+
+.deck-card[data-place='-2'] {
+  transform: translateX(-216%) rotate(-10deg) scale(0.9);
+  opacity: 0;
+}
+
+.deck:not([data-back]) .deck-card[data-place='-1'],
+.deck[data-back] .deck-card[data-place='1'] {
+  transition-delay: 0.07s;
+  transition-timing-function: cubic-bezier(0.2, 1.25, 0.4, 1);
+}
+
+@media (min-width: 768px) {
+  .deck-card[data-place='1'],
+  .deck-card[data-place='-1'] {
+    opacity: 0.45;
+  }
+}
+
+/* The nearby places. Each card stops near the top and the next one slides over it. */
+.stack {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-height: 640px) {
+  .stack {
+    view-timeline-name: --stack;
+  }
+
+  .stack .stack-place {
+    position: sticky;
+    top: calc(max(1rem, 14vh - 1rem) + var(--i) * 0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* The covered cards sink back a little */
+    .stack .stack-card {
+      transform-origin: 50% 0;
+      animation: stack-sink linear both;
+      animation-timeline: --stack;
+      animation-range: exit-crossing calc(var(--i) / var(--count) * 100%) exit-crossing calc((var(--i) + 1) / var(--count) * 100%);
+    }
+
+    .stack .stack-place:last-child .stack-card {
+      animation: none;
+    }
+
+    .stack-photo {
+      animation: stack-zoom linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 60%;
+    }
+
+    .stack-text {
+      animation: stack-rise ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 200%;
+    }
+  }
+}
+
+@keyframes stack-sink {
+  to { transform: scale(0.93); }
+}
+
+@keyframes stack-zoom {
+  from { transform: scale(1.3); }
+}
+
+@keyframes stack-rise {
+  from { transform: translateY(2.5rem); opacity: 0; }
 }
 
 /* For people who asked their device for less movement. Toastify closes its notices when its own animation ends, so it keeps it. */

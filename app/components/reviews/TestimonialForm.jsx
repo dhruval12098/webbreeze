@@ -80,9 +80,9 @@ const TestimonialForm = () => {
   };
 
   return (
-    <section className="w-[98%] mx-auto my-12">
+    <section className="w-[98%] mx-auto">
       {/* OUTER GRAY BOX */}
-      <div className="bg-[#E7F1E7] p-8 rounded-xl">
+      <div className="bg-[#E7F1E7] p-3 md:p-8 rounded-3xl">
         
         {/* INNER WHITE BOX */}
         <div className="bg-white p-6 md:p-10 rounded-xl w-full">

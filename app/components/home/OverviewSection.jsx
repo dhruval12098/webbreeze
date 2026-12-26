@@ -74,16 +74,11 @@ const OverviewSection = () => {
   };
 
   return (
-    <div className="w-[98%] mx-auto rounded-3xl bg-white min-h-screen relative overflow-hidden px-4 py-12 pb-6 md:pb-12">
+    <section className="section overflow-hidden">
 
       {/* HEADER */}
-      <div className="flex justify-between items-center mb-4 md:mb-8">
-        <h2
-          className="text-3xl md:text-4xl lg:text-5xl italic"
-          style={{ fontFamily: "Playfair Display" }}
-        >
-          Overview
-        </h2>
+      <div className="section-head">
+        <h2 className="section-title">Overview</h2>
 
         {/* Desktop arrows */}
         <div className="hidden md:flex gap-3">
@@ -182,7 +177,7 @@ const OverviewSection = () => {
       </div>
 
       {/* MOBILE VIEW (Slider like services section) */}
-      <div className="md:hidden relative mt-4">
+      <div className="md:hidden relative">
         {/* SWIPE AREA */}
         <div
           className="overflow-hidden"
@@ -198,7 +193,7 @@ const OverviewSection = () => {
               const isDark = index === 0 || index === 2;
 
               return (
-                <Link href={card.link} key={index} inert={index !== currentSlide} className="min-w-full px-2 block">
+                <Link href={card.link} key={index} inert={index !== currentSlide} className="min-w-full block">
                   <div
                     className="rounded-3xl p-3"
                     style={{
@@ -243,7 +238,7 @@ const OverviewSection = () => {
           <Dots count={totalSlides} current={currentSlide} onPick={goToSlide} what="Card" on="w-8 bg-black" />
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

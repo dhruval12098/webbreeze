@@ -1,5 +1,5 @@
 import { Star } from "lucide-react";
-import CardTestimonial from "../components/reviews/CardTestimonial";
+import { ReviewGrid } from "../components/reviews/ReviewCards";
 import TestimonialForm from "../components/reviews/TestimonialForm";
 import { Breadcrumb } from "@/components/common/StructuredData";
 import { getReviews } from "@/server/site-content";
@@ -17,11 +17,11 @@ export default async function Page() {
   const { reviews } = await getReviews(50);
 
   return (
-    <div className="w-full py-24 px-4 sm:px-6 md:px-12 lg:px-20 bg-white">
+    <div className="page-flow">
       <Breadcrumb name="Reviews" path="/reviews" />
 
       {/* MAIN CONTAINER */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 md:gap-16 items-center">
+      <div className="section pt-8 md:pt-16 grid grid-cols-1 lg:grid-cols-2 gap-(--space-block) items-center">
 
         {/* LEFT SIDE */}
         <div>
@@ -118,17 +118,14 @@ export default async function Page() {
       </div>
 
       {/* TESTIMONIAL CARDS SECTION */}
-      <div className="mt-16 md:mt-20">
-        <h2 
-          className="text-2xl sm:text-3xl mb-8 md:mb-12 text-center"
-          style={{ fontFamily: "Playfair Display", fontStyle: "italic" }}
-        >
-          Guest Experiences
-        </h2>
-        
-        <CardTestimonial testimonials={reviews} />
-        <TestimonialForm />
-      </div>
+      <section className="section">
+        <div className="section-head">
+          <h2 className="section-title">Guest Experiences</h2>
+        </div>
+        <ReviewGrid reviews={reviews} />
+      </section>
+
+      <TestimonialForm />
 
     </div>
   );

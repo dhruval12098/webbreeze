@@ -1,79 +1,35 @@
 import Photo from "@/components/common/Photo";
 
-const NearbyPlace = ({ places: rows }) => {
-  const places = rows.map((place, index) => ({
-    ...place,
-    imagePosition: index % 2 === 0 ? "left" : "right",
-    shape: index === 1 ? "square" : "rectangle",
-  }));
+const LOOKS = ["bg-[#0C550B] text-white", "bg-[#FFF9D9] text-[#173A00]", "bg-[#594B00] text-white"];
+const LONGEST = 450; // a card with more text could be taller than the screen, so then the cards do not stop and stack
+
+// The cards stack on top of each other while scrolling. It is all done by the browser: see `.stack` in globals.css.
+const NearbyPlace = ({ places }) => {
+  const stacks = places.every((place) => (place.description || "").length <= LONGEST);
 
   return (
-    <div className="w-[98%] mx-auto rounded-3xl min-h-screen relative overflow-hidden px-4 md:px-8 lg:px-16 py-12" style={{ backgroundColor: "#FFFBE6" }}>
-      {/* Title */}
-      <h2
-        className="text-3xl md:text-4xl lg:text-5xl mb-12 italic"
-        style={{ fontFamily: "Playfair Display", fontStyle: "italic", color: "#594B00" }}
-      >
-        Nearby Places
-      </h2>
-
-      {/* Places List */}
-      <div className="space-y-16 md:space-y-24">
-        {places.map((place) => (
-          <div
-            key={place.id}
-            className={`flex flex-col ${
-              place.imagePosition === "left"
-                ? "md:flex-row"
-                : "md:flex-row-reverse"
-            } gap-8 md:gap-12 items-center`}
-          >
-            {/* Image Container */}
-            <div className={`w-full ${place.shape === "rectangle" ? "md:w-[45%]" : "md:w-[40%]"} relative`}>
-              <div 
-                className={`bg-white rounded-2xl relative overflow-hidden shadow-[0_4px_20px_rgba(0,0,0,0.08)] ${
-                  place.shape === "rectangle" ? "aspect-[5/3]" : "aspect-square"
-                }`}
-                style={{
-                  transform: place.imagePosition === "left" ? "rotate(-2deg)" : "rotate(2deg)",
-                  boxShadow: "0 10px 30px rgba(0,0,0,0.1), 0 1px 8px rgba(0,0,0,0.06)"
-                }}
-              >
-                {/* Paper texture overlay */}
-                <div className="absolute inset-0 bg-gray-200" style={{
-                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' /%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.05'/%3E%3C/svg%3E")`,
-                }}></div>
-                {/* Actual image from Supabase storage - only show if image exists */}
-                {place.image_url ? (
-                  <Photo src={place.image_url} alt={place.title || ""} sizes="(min-width: 768px) 45vw, 92vw" />
-                ) : (
-                  // Show a placeholder when no image is available
-                  <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
-                    <span className="text-gray-400">No image available</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Text Content */}
-            <div className="w-full md:w-1/2 flex flex-col justify-center">
-              <h3
-                className="text-2xl md:text-3xl lg:text-4xl mb-4 italic"
-                style={{ fontFamily: "Playfair Display", fontStyle: "italic", color: "#594B00" }}
-              >
-                {place.title}
-              </h3>
-              <p
-                className="text-sm md:text-base leading-relaxed"
-                style={{ fontFamily: "Plus Jakarta Sans", color: "#173A00" }}
-              >
-                {place.description}
-              </p>
-            </div>
-          </div>
-        ))}
+    <section className="section">
+      <div className="section-head">
+        <h2 className="section-title">Nearby Places</h2>
       </div>
-    </div>
+
+      <ol className={stacks ? "stack" : "space-y-6"} style={{ "--count": places.length }}>
+        {places.map((place, i) => (
+          <li key={place.id} className="stack-place" style={{ "--i": i }}>
+            <article className={`stack-card rounded-3xl overflow-clip flex flex-col md:min-h-[min(66vh,34rem)] ${i % 2 ? "md:flex-row-reverse" : "md:flex-row"} ${LOOKS[i % LOOKS.length]}`}>
+              <div className="relative overflow-clip h-[34vh] md:h-auto md:w-[58%] shrink-0 bg-[#173A00]">
+                {place.image_url && <Photo src={place.image_url} alt={place.title || ""} sizes="(min-width: 768px) 56vw, 92vw" className="stack-photo" />}
+              </div>
+              <div className="flex-1 p-5 md:p-10 lg:p-14 flex flex-col justify-center">
+                <p aria-hidden className="font-serif italic text-4xl md:text-6xl opacity-60">{String(i + 1).padStart(2, "0")}</p>
+                <h3 className="stack-text mt-2 md:mt-4 font-serif italic text-2xl md:text-3xl lg:text-4xl leading-tight">{place.title}</h3>
+                <p className="stack-text mt-3 md:mt-5 text-sm md:text-base leading-relaxed">{place.description}</p>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 };
 
