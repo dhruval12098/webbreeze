@@ -160,6 +160,7 @@ body {
 .section {
   width: 100%;
   padding-inline: calc(var(--space-side) + 1vw);
+  overflow-x: clip; /* nothing may make the page wider than the screen: phones then zoom out and the menu opens beside it */
 }
 
 /* A section with its own colour or picture */
@@ -335,9 +336,46 @@ body {
   from { transform: translateY(2.5rem); opacity: 0; }
 }
 
+/* The phone menu: the panel slides while the page behind it dims, both ways */
+.drawer {
+  animation: drawer 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.drawer::backdrop {
+  animation: dim 0.34s ease-out both;
+}
+
+.drawer[data-closing] {
+  animation: drawer-away 0.26s cubic-bezier(0.5, 0, 0.75, 0.4) both;
+}
+
+.drawer[data-closing]::backdrop {
+  animation: dim-away 0.26s ease-in both;
+}
+
+html:has(.drawer) {
+  overflow: hidden;
+}
+
+@keyframes drawer {
+  from { transform: translateX(100%); }
+}
+
+@keyframes drawer-away {
+  to { transform: translateX(100%); }
+}
+
+@keyframes dim {
+  from { opacity: 0; }
+}
+
+@keyframes dim-away {
+  to { opacity: 0; }
+}
+
 /* For people who asked their device for less movement. Toastify closes its notices when its own animation ends, so it keeps it. */
 @media (prefers-reduced-motion: reduce) {
-  *:not([class*='Toastify']), *::before, *::after {
+  *:not([class*='Toastify']), *::before, *::after, *::backdrop {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
