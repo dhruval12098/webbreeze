@@ -3,8 +3,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight, X } from "lucide-react";
-import { todayInIndia } from "@/app/lib/booking-rules";
+import { ArrowUpRight, LogIn, LogOut, Users, X } from "lucide-react";
+import { CHECK_IN_TIME, CHECK_OUT_TIME, GST_PERCENT, MAX_GUESTS, MAX_NIGHTS, daysBetween, priceFor, rupees, todayInIndia } from "@/app/lib/booking-rules";
 import { CalendarWindow, useBookedNights } from "../home/Calendar";
 import Dialog from "@/components/common/Dialog";
 import FadingPhotos from "@/components/common/FadingPhotos";
@@ -19,7 +19,7 @@ const LIGHT_GREEN = "bg-[#E8F1E3]"; // the lightest shade of the brand green, be
 
 const AmenityIcon = ({ url }) =>
   url ? (
-    <Photo src={url} width={32} height={32} className="w-8 h-8 !object-contain" />
+    <Photo src={url} width={24} height={24} className="w-6 h-6 !object-contain" />
   ) : (
     <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
       <span className="text-xs text-gray-500">★</span>
@@ -29,17 +29,17 @@ const AmenityIcon = ({ url }) =>
 const Pictures = ({ images, onOpen, show: { index, setIndex: onPick, playing, toggle } }) => (
   <div className={styles.pictures}>
     <div className={`${styles.picture} ${styles.main}`}>
-      <FadingPhotos images={images} index={index} sizes="(min-width: 1024px) 66vw, 100vw" alt="Room at Breeze & Grains" fade="duration-700" />
+      <FadingPhotos images={images} index={index} sizes="(min-width: 1024px) 820px, 100vw" alt="Room at Breeze & Grains" fade="duration-700" />
       {images.length > 1 && <PauseButton playing={playing} toggle={toggle} what="the pictures" className="absolute bottom-3 right-3" />}
     </div>
     {images.slice(1, 2).map((img) => (
       <button key={img} type="button" aria-label="Show picture 2" className={`${styles.picture} cursor-pointer hover:opacity-80 active:opacity-80 transition-opacity`} onClick={() => onPick(1)}>
-        <Photo src={img} sizes="(min-width: 1024px) 33vw, 50vw" />
+        <Photo src={img} sizes="(min-width: 1024px) 400px, 50vw" />
       </button>
     ))}
     {images[2] && (
       <button type="button" aria-haspopup="dialog" aria-label={`See all ${images.length} pictures`} className={`${styles.picture} ${styles.more}`} onClick={onOpen}>
-        <Photo src={images[2]} sizes="(min-width: 1024px) 33vw, 50vw" />
+        <Photo src={images[2]} sizes="(min-width: 1024px) 400px, 50vw" />
         {images.length > 3 && <span>+{images.length - 3}</span>}
       </button>
     )}
@@ -49,20 +49,25 @@ const Pictures = ({ images, onOpen, show: { index, setIndex: onPick, playing, to
 // The title, three words to a line
 const threeByThree = (title) => title.trim().match(/(?:\S+\s*){1,3}/g) || [];
 
+const RULES = [
+  [Users, "Guests", `Up to ${MAX_GUESTS}`],
+  [LogIn, "Check-in", `From ${CHECK_IN_TIME}`],
+  [LogOut, "Check-out", `By ${CHECK_OUT_TIME}`],
+];
+
 const Facts = ({ room }) => (
   <div>
     <h1 className={styles.title}>{threeByThree(room.title).map((line) => <span key={line}>{line} </span>)}</h1>
-    <div className={styles.about}>
-      <div>
-        <h2>Description</h2>
-        <p>{room.description}</p>
-      </div>
-      {room.price > 0 && (
-        <p className={styles.price}>
-          ₹{room.price.toLocaleString("en-IN")}/<span> per day</span>
-        </p>
-      )}
-    </div>
+    <p className={styles.lead}>{room.description}</p>
+    <dl className={styles.rules}>
+      {RULES.map(([Icon, name, value]) => (
+        <div key={name}>
+          <Icon size={20} strokeWidth={1.5} aria-hidden />
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   </div>
 );
 
@@ -76,7 +81,14 @@ const availability = ({ nights, failed }, from, to) => {
   return nights.some((night) => night === from || (to && night > from && night < to)) ? ["booked", "Booked"] : ["free", "Available"];
 };
 
-const DatePanel = ({ roomId, onBook }) => {
+const Day = ({ name, date, onClick }) => (
+  <button type="button" aria-haspopup="dialog" onClick={onClick}>
+    <span>{name}</span>
+    <span className={date ? styles.chosen : undefined}>{date ? inShort(date) : "Add date"}</span>
+  </button>
+);
+
+const BookingCard = ({ roomId, price, onBook }) => {
   const today = useSyncExternalStore(never, todayInIndia, () => ""); // the page is built ahead of time, so only the browser knows the day
   const booked = useBookedNights(roomId);
   const [arrival, setArrival] = useState(null);
@@ -100,28 +112,38 @@ const DatePanel = ({ roomId, onBook }) => {
     setDeparture(null);
   };
 
+  const nights = departure ? daysBetween(arrival, departure) : 0;
+  const cost = priceFor(price, nights);
+
   return (
-    <div className={styles.panel}>
-      <div className={`${styles.row} ${styles.today}`}>
-        <span>Today</span>
-        <span>{today && inShort(today)}</span>
+    <aside className={styles.card} aria-label="Book your stay">
+      <div className={styles.top}>
+        {price > 0 && (
+          <p className={styles.price}>
+            ₹{price.toLocaleString("en-IN")}<span> / per day</span>
+          </p>
+        )}
+        <p role="status" data-state={state} className={styles.state}>{words}{state !== "unknown" && !arrival && " today"}</p>
       </div>
-      <button type="button" aria-haspopup="dialog" className={styles.row} onClick={() => setOpen(true)}>
-        <span>{arrival ? "Check in Date" : "Select Check in Date"}</span>
-        {arrival && <span>{inShort(arrival)}</span>}
-      </button>
-      <button type="button" aria-haspopup="dialog" className={styles.row} onClick={() => setOpen(true)}>
-        <span>{departure ? "Check out Date" : "Select Check out Date"}</span>
-        {departure && <span>{inShort(departure)}</span>}
-      </button>
-      <div className={styles.row}>
-        <span>Availability</span>
-        <span role="status" data-state={state} className={styles.pill}>{words}</span>
+
+      <div className={styles.days}>
+        <Day name="Check-in" date={arrival} onClick={() => setOpen(true)} />
+        <Day name="Check-out" date={departure} onClick={() => setOpen(true)} />
       </div>
-      <button type="button" className={styles.book} onClick={() => onBook(arrival, departure)}>
-        BOOK NOW
-        <span><ArrowUpRight size={24} aria-hidden /></span>
-      </button>
+
+      <button type="button" className={styles.book} onClick={() => onBook(arrival, departure)}>Book now</button>
+
+      {nights > MAX_NIGHTS ? (
+        <p className={styles.small}>Online bookings are for up to {MAX_NIGHTS} nights. Please contact us for longer stays.</p>
+      ) : nights > 0 && price > 0 ? (
+        <dl className={styles.cost}>
+          <div><dt>₹{price.toLocaleString("en-IN")} × {nights} {nights === 1 ? "night" : "nights"}</dt><dd>{rupees(cost.room)}</dd></div>
+          <div><dt>GST ({GST_PERCENT}%)</dt><dd>{rupees(cost.gst)}</dd></div>
+          <div><dt>Total</dt><dd>{rupees(cost.total)}</dd></div>
+        </dl>
+      ) : (
+        <p className={styles.small}>You can also choose your dates in the next step.</p>
+      )}
 
       {open && (
         <CalendarWindow label="Check-in and check-out dates" arrival={leaving ? arrival : undefined} both={{ from: arrival, to: departure }} roomId={roomId} onDateSelect={choose} onClose={() => setOpen(false)}>
@@ -131,34 +153,37 @@ const DatePanel = ({ roomId, onBook }) => {
           </div>
         </CalendarWindow>
       )}
-    </div>
+    </aside>
   );
 };
 
 const Amenities = ({ amenities, onOpen }) => (
-  <div className={styles.amenities}>
-    <h2 className={styles.tab}>Amenities</h2>
-    <div className={styles.box}>
+  <section className={styles.part}>
+    <h2>Amenities</h2>
+    <div className={styles.amenities}>
       {amenities.map((amenity) => (
-        <button key={amenity.id} type="button" aria-haspopup="dialog" className={styles.amenity} onClick={() => onOpen(amenity)}>
+        <button key={amenity.id} type="button" aria-haspopup="dialog" onClick={() => onOpen(amenity)}>
           <span className={styles.icon}><AmenityIcon url={amenity.icon_url} /></span>
           {amenity.title}
         </button>
       ))}
     </div>
-  </div>
+  </section>
 );
 
 const DOCS = [["Privacy Policy", "/privacy"], ["Terms & Conditions", "/terms"], ["Cancellation Policy", "/cancellation"]];
 
 const Docs = () => (
-  <nav aria-label="Policies" className={styles.docs}>
-    {DOCS.map(([name, href]) => (
-      <Link key={href} href={href} prefetch={false}>
-        {name}
-        <span className={styles.ring}><ArrowUpRight aria-hidden /></span>
-      </Link>
-    ))}
+  <nav aria-labelledby="policies" className={styles.part}>
+    <h2 id="policies">Policies</h2>
+    <div className={styles.docs}>
+      {DOCS.map(([name, href]) => (
+        <Link key={href} href={href} prefetch={false}>
+          {name}
+          <ArrowUpRight size={16} aria-hidden />
+        </Link>
+      ))}
+    </div>
   </nav>
 );
 
@@ -231,12 +256,12 @@ export default function RoomView({ room, amenities }) {
   };
 
   return (
-    <div className="section pt-8 md:pt-12">
-      <div className={styles.frame}>
-        <div className={styles.page}>
-          {images.length > 0 && <Pictures images={images} show={show} onOpen={() => setShowAll(true)} />}
-          <Facts room={room} />
-          <DatePanel roomId={room.id} onBook={book} />
+    <div className="section pt-6 md:pt-8">
+      <div className={styles.page}>
+        {images.length > 0 && <Pictures images={images} show={show} onOpen={() => setShowAll(true)} />}
+        <Facts room={room} />
+        <BookingCard roomId={room.id} price={room.price} onBook={book} />
+        <div className={styles.rest}>
           <Amenities amenities={amenities} onOpen={setOpenAmenity} />
           <Docs />
         </div>
