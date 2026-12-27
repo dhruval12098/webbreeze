@@ -1,0 +1,99 @@
+/* The owner's drawing of this page is 526 units wide. --u is one unit at the present width; --t is the same for
+   text and small parts, but stops growing on very wide screens. Below 1024px everything stands in one column. */
+.frame { container-type: inline-size; }
+
+.page {
+  --u: 2px;
+  --t: 1.75px;
+  display: grid;
+  gap: 2rem;
+  font-family: "Plus Jakarta Sans";
+  color: #1d1d1d;
+}
+
+.pictures { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.picture { position: relative; overflow: hidden; border-radius: calc(3 * var(--t)); aspect-ratio: 170 / 121; }
+.main { grid-column: 1 / -1; aspect-ratio: 348 / 249; border-radius: calc(6 * var(--t)); }
+
+.title { font-family: "Playfair Display"; font-style: italic; font-size: clamp(2.25rem, 11cqw, 4rem); line-height: 1.1; color: #000; }
+.about { display: grid; gap: 1.25rem; margin-top: 1rem; }
+.about h2 { font-size: max(16px, 9.5 * var(--t)); font-weight: 600; color: #444; }
+.about p { font-size: max(16px, 9.5 * var(--t)); line-height: 1.3; font-weight: 300; color: #555; }
+.about .price { font-size: max(32px, 17.5 * var(--t)); line-height: 1; font-weight: 700; color: #000; white-space: nowrap; }
+.price span { font-size: max(15px, 8.5 * var(--t)); font-weight: 400; color: #333; }
+
+.panel { display: flex; flex-direction: column; padding: calc(14 * var(--t)) calc(5 * var(--t)) calc(5 * var(--t)); border-radius: calc(9 * var(--t)); background: #efefef; }
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: calc(100% - 10 * var(--t));
+  min-height: max(48px, 29.5 * var(--t));
+  margin-inline: calc(3 * var(--t)) calc(7 * var(--t));
+  border-bottom: 1px solid #555;
+  font-size: max(15px, 9.5 * var(--t));
+  font-weight: 600;
+  text-align: left;
+  color: #333;
+}
+.today { color: #6b6b6b; border-color: #999; }
+button.row { cursor: pointer; }
+button.row:hover { color: #1f4d00; border-color: #1f4d00; }
+.pill { padding: 0.3em 0.9em; border-radius: 999px; background: #338000; color: #fff; font-size: max(13px, 7 * var(--t)); font-weight: 400; }
+.pill[data-state="booked"] { background: #b42318; }
+.pill[data-state="unknown"] { background: #5f5f5f; }
+.book {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: calc(40 * var(--t));
+  margin-top: 1.75rem;
+  padding-inline: calc(7 * var(--t)) calc(6 * var(--t));
+  border-radius: calc(4 * var(--t));
+  background: #1d1d1d;
+  color: #fff;
+  font-size: max(16px, 10 * var(--t));
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 200ms;
+}
+.book:hover { background: #1f4d00; }
+.book span { display: grid; place-items: center; width: calc(29 * var(--t)); aspect-ratio: 1; border-radius: 50%; background: #d9d9d9; color: #1d1d1d; }
+
+.tab { width: 36%; min-width: 9rem; padding: calc(6 * var(--t)) calc(6.5 * var(--t)); border-radius: calc(6 * var(--t)) calc(6 * var(--t)) 0 0; background: #1f4d00; color: #fff; font-family: "Playfair Display"; font-size: max(18px, 10 * var(--t)); line-height: 1.1; font-weight: 500; }
+.box { display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--t)) 0.75rem; padding: calc(8 * var(--t)) calc(6 * var(--t)); border: 1px solid #dedede; border-radius: 0 calc(6 * var(--t)) calc(6 * var(--t)); }
+.amenity { display: flex; align-items: center; gap: calc(7 * var(--t)); min-width: 0; text-align: left; font-size: max(13px, 6.3 * var(--t)); line-height: 1.25; cursor: pointer; }
+.amenity:hover { color: #1f4d00; }
+.icon { display: grid; place-items: center; flex: none; width: calc(26 * var(--t)); aspect-ratio: 1; border-radius: 50%; background: #e8f1e3; }
+
+.docs { display: flex; flex-wrap: wrap; gap: 0.5rem calc(21 * var(--t)); font-size: max(14px, 6.5 * var(--t)); }
+.docs a { display: inline-flex; align-items: center; gap: calc(7 * var(--t)); min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.docs a:hover { color: #1f4d00; }
+.ring { display: grid; place-items: center; width: max(22px, 11 * var(--t)); aspect-ratio: 1; border: 1.5px solid; border-radius: 50%; }
+.ring svg { width: 60%; height: 60%; }
+
+@media (min-width: 1024px) {
+  .page {
+    --u: calc(100cqw / 526);
+    --t: min(var(--u), 2.1px);
+    grid-template-columns: 348fr 170fr;
+    grid-template-rows: auto auto auto 1fr;
+    gap: 0 calc(8 * var(--u));
+  }
+  .pictures { grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-rows: 1fr 1fr; gap: calc(7 * var(--u)) calc(8 * var(--u)); margin-bottom: calc(15 * var(--t)); }
+  .main { grid-column: 1; grid-row: 1 / -1; }
+  .picture:not(.main) { aspect-ratio: auto; }
+  .title { font-size: min(29 * var(--u), 88px); }
+  .about { grid-template-columns: minmax(0, 1fr) auto; gap: calc(16 * var(--t)); align-items: start; margin-top: calc(9 * var(--t)); }
+  .about .price { margin-top: calc(2 * var(--t)); }
+  .panel { grid-column: 2; grid-row: 2 / span 3; align-self: start; min-height: calc(230 * var(--t)); }
+  .book { margin-top: auto; }
+  .amenities { margin-top: calc(30 * var(--t)); }
+  .docs { margin-top: calc(8 * var(--t)); }
+}
+
+/* Narrower than this, four in a row leave no room for the longest words */
+@media (min-width: 1200px) {
+  .box { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

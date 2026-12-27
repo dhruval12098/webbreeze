@@ -22,13 +22,9 @@ const moveFocus = (e) => {
   days[i]?.focus();
 };
 
-// `arrival` is given when choosing the day of departure. Then the stay cannot go past the next booked night,
-// but it may end on the day the next guests arrive.
-const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
-  const today = todayInIndia();
-  const [month, setMonth] = useState((selectedDate || arrival || today).slice(0, 7));
-  const [bookedNights, setBookedNights] = useState([]);
-  const [failed, setFailed] = useState(false);
+// The nights that are taken, as dates in order. `nights` is null until they are known.
+export const useBookedNights = (roomId) => {
+  const [answer, setAnswer] = useState({ nights: null, failed: false });
 
   useEffect(() => {
     fetch(`/api/bookings/availability${roomId ? `?room_id=${roomId}` : ""}`)
@@ -39,14 +35,24 @@ const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
         for (const stay of data) {
           for (let d = stay.check_in_date; d < stay.check_out_date; d = nextDay(d)) nights.add(d);
         }
-        setBookedNights([...nights].sort());
-        setFailed(false);
+        setAnswer({ nights: [...nights].sort(), failed: false });
       })
       .catch((error) => {
         console.error("Error fetching booked dates:", error);
-        setFailed(true);
+        setAnswer({ nights: null, failed: true });
       });
   }, [roomId]);
+
+  return answer;
+};
+
+// `arrival` is given when choosing the day of departure. Then the stay cannot go past the next booked night,
+// but it may end on the day the next guests arrive.
+const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
+  const today = todayInIndia();
+  const [month, setMonth] = useState((selectedDate || arrival || today).slice(0, 7));
+  const { nights, failed } = useBookedNights(roomId);
+  const bookedNights = nights || [];
 
   const [year, monthNumber] = month.split("-").map(Number);
   const lastDeparture = arrival && bookedNights.find((night) => night > arrival);
