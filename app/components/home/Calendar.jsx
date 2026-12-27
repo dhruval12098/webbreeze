@@ -47,26 +47,27 @@ export const useBookedNights = (roomId) => {
 };
 
 // `arrival` is given when choosing the day of departure. Then the stay cannot go past the next booked night,
-// but it may end on the day the next guests arrive.
-const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
+// but it may end on the day the next guests arrive. With `both`, one calendar takes the two days: an earlier day
+// than `arrival` can be chosen as the new arrival, and the days of the stay are marked.
+const Calendar = ({ selectedDate, onDateSelect, roomId, arrival, both }) => {
   const today = todayInIndia();
-  const [month, setMonth] = useState((selectedDate || arrival || today).slice(0, 7));
+  const [month, setMonth] = useState((selectedDate || both?.from || arrival || today).slice(0, 7));
   const { nights, failed } = useBookedNights(roomId);
   const bookedNights = nights || [];
 
   const [year, monthNumber] = month.split("-").map(Number);
   const lastDeparture = arrival && bookedNights.find((night) => night > arrival);
   const stateOf = (date) => {
-    if (arrival && date <= arrival) return "past";
-    if (arrival && lastDeparture && date <= lastDeparture) return "free";
+    if (arrival && date <= arrival && !both) return "past";
+    if (arrival && lastDeparture && date > arrival && date <= lastDeparture) return "free";
     if (date < today) return "past";
     if (bookedNights.includes(date)) return "booked";
-    return lastDeparture ? "beyond" : "free";
+    return lastDeparture && date > arrival ? "beyond" : "free";
   };
   const turn = (by) => setMonth(toDate(year, monthNumber - 1 + by, 1).slice(0, 7));
 
   return (
-    <div className="w-[95vw] max-w-sm mx-auto p-2 sm:p-4 bg-white text-gray-900 rounded-2xl shadow-lg border border-gray-100">
+    <div className="w-full p-2 sm:p-4 bg-white text-gray-900 rounded-2xl shadow-lg border border-gray-100">
       <div className="flex justify-between items-center mb-4 pr-10">
         <button type="button" aria-label="Previous month" onClick={() => turn(-1)} disabled={month <= today.slice(0, 7)} className="p-1 text-gray-600 hover:text-black disabled:opacity-30 transition">
           <ChevronLeft size={20} aria-hidden />
@@ -89,7 +90,8 @@ const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
         {Array.from({ length: new Date(Date.UTC(year, monthNumber, 0)).getUTCDate() }, (_, i) => {
           const date = toDate(year, monthNumber - 1, i + 1);
           const state = stateOf(date);
-          const chosen = selectedDate === date;
+          const chosen = selectedDate === date || both?.from === date || both?.to === date;
+          const within = both?.to && date > both.from && date < both.to;
           return (
             <button
               key={date}
@@ -99,7 +101,7 @@ const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
               aria-pressed={chosen}
               aria-label={inWords(date) + (state === "booked" ? ", booked" : "")}
               className={`flex items-center justify-center h-10 rounded-full text-sm transition-all ${
-                chosen ? "bg-black text-white shadow-md" : state === "free" ? "text-gray-800 hover:bg-gray-100 cursor-pointer" : "text-gray-400 cursor-not-allowed"
+                chosen ? "bg-black text-white shadow-md" : within ? "bg-[#E8F1E3] text-gray-900 cursor-pointer" : state === "free" ? "text-gray-800 hover:bg-gray-100 cursor-pointer" : "text-gray-400 cursor-not-allowed"
               }`}
             >
               <span className={`w-8 h-8 rounded-full flex items-center justify-center ${state === "booked" ? "bg-red-600 text-white line-through shadow" : ""}`}>
@@ -121,10 +123,11 @@ const Calendar = ({ selectedDate, onDateSelect, roomId, arrival }) => {
   );
 };
 
-export const CalendarWindow = ({ label, onClose, ...calendar }) => (
-  <Dialog label={label} onClose={onClose}>
+export const CalendarWindow = ({ label, onClose, children, ...calendar }) => (
+  <Dialog label={label} onClose={onClose} className="w-[calc(100%-1.5rem)] max-w-sm">
     <div className="relative">
       <Calendar {...calendar} />
+      {children}
       <button type="button" aria-label="Close the calendar" onClick={onClose} className="absolute top-3 right-3 sm:top-5 p-1 text-gray-600 hover:text-black">
         <X size={20} aria-hidden />
       </button>

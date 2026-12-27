@@ -10,6 +10,7 @@ import Dialog from "@/components/common/Dialog";
 import FadingPhotos from "@/components/common/FadingPhotos";
 import Photo from "@/components/common/Photo";
 import { PauseButton, useSlideshow } from "@/components/common/slideshow";
+import PhotoSlider from "./PhotoSlider";
 import styles from "./RoomView.module.css";
 
 const heading = { fontFamily: "Playfair Display", color: "#594B00" };
@@ -25,23 +26,32 @@ const AmenityIcon = ({ url }) =>
     </div>
   );
 
-const Pictures = ({ images, show: { index, setIndex: onPick, playing, toggle } }) => (
+const Pictures = ({ images, onOpen, show: { index, setIndex: onPick, playing, toggle } }) => (
   <div className={styles.pictures}>
     <div className={`${styles.picture} ${styles.main}`}>
       <FadingPhotos images={images} index={index} sizes="(min-width: 1024px) 66vw, 100vw" alt="Room at Breeze & Grains" fade="duration-700" />
       {images.length > 1 && <PauseButton playing={playing} toggle={toggle} what="the pictures" className="absolute bottom-3 right-3" />}
     </div>
-    {images.slice(1, 3).map((img, i) => (
-      <button key={img} type="button" aria-label={`Show picture ${i + 2}`} className={`${styles.picture} cursor-pointer hover:opacity-80 active:opacity-80 transition-opacity`} onClick={() => onPick(i + 1)}>
+    {images.slice(1, 2).map((img) => (
+      <button key={img} type="button" aria-label="Show picture 2" className={`${styles.picture} cursor-pointer hover:opacity-80 active:opacity-80 transition-opacity`} onClick={() => onPick(1)}>
         <Photo src={img} sizes="(min-width: 1024px) 33vw, 50vw" />
       </button>
     ))}
+    {images[2] && (
+      <button type="button" aria-haspopup="dialog" aria-label={`See all ${images.length} pictures`} className={`${styles.picture} ${styles.more}`} onClick={onOpen}>
+        <Photo src={images[2]} sizes="(min-width: 1024px) 33vw, 50vw" />
+        {images.length > 3 && <span>+{images.length - 3}</span>}
+      </button>
+    )}
   </div>
 );
 
+// The title, three words to a line
+const threeByThree = (title) => title.trim().match(/(?:\S+\s*){1,3}/g) || [];
+
 const Facts = ({ room }) => (
   <div>
-    <h1 className={styles.title}>{room.title}</h1>
+    <h1 className={styles.title}>{threeByThree(room.title).map((line) => <span key={line}>{line} </span>)}</h1>
     <div className={styles.about}>
       <div>
         <h2>Description</h2>
@@ -71,16 +81,23 @@ const DatePanel = ({ roomId, onBook }) => {
   const booked = useBookedNights(roomId);
   const [arrival, setArrival] = useState(null);
   const [departure, setDeparture] = useState(null);
-  const [choosing, setChoosing] = useState(null);
+  const [open, setOpen] = useState(false);
   const [state, words] = availability(booked, arrival || today, departure);
+  const leaving = arrival && !departure; // the next day chosen is the day of departure
 
+  // The first day is the arrival, a later one the departure. After that, a new choice starts again.
   const choose = (date) => {
-    if (choosing === "arrival") {
-      // The days free for leaving depend on the day of arrival, so they are chosen again
-      if (date !== arrival) setDeparture(null);
+    if (leaving && date > arrival) {
+      setDeparture(date);
+      setOpen(false);
+    } else {
       setArrival(date);
-    } else setDeparture(date);
-    setChoosing(null);
+      setDeparture(null);
+    }
+  };
+  const clear = () => {
+    setArrival(null);
+    setDeparture(null);
   };
 
   return (
@@ -89,11 +106,11 @@ const DatePanel = ({ roomId, onBook }) => {
         <span>Today</span>
         <span>{today && inShort(today)}</span>
       </div>
-      <button type="button" aria-haspopup="dialog" className={styles.row} onClick={() => setChoosing("arrival")}>
+      <button type="button" aria-haspopup="dialog" className={styles.row} onClick={() => setOpen(true)}>
         <span>{arrival ? "Check in Date" : "Select Check in Date"}</span>
         {arrival && <span>{inShort(arrival)}</span>}
       </button>
-      <button type="button" aria-haspopup="dialog" className={styles.row} onClick={() => setChoosing(arrival ? "departure" : "arrival")}>
+      <button type="button" aria-haspopup="dialog" className={styles.row} onClick={() => setOpen(true)}>
         <span>{departure ? "Check out Date" : "Select Check out Date"}</span>
         {departure && <span>{inShort(departure)}</span>}
       </button>
@@ -106,16 +123,13 @@ const DatePanel = ({ roomId, onBook }) => {
         <span><ArrowUpRight size={24} aria-hidden /></span>
       </button>
 
-      {choosing && (
-        <CalendarWindow
-          key={choosing}
-          label={choosing === "arrival" ? "Choose your check-in date" : "Choose your check-out date"}
-          selectedDate={choosing === "arrival" ? arrival : departure}
-          arrival={choosing === "departure" ? arrival : undefined}
-          roomId={roomId}
-          onDateSelect={choose}
-          onClose={() => setChoosing(null)}
-        />
+      {open && (
+        <CalendarWindow label="Check-in and check-out dates" arrival={leaving ? arrival : undefined} both={{ from: arrival, to: departure }} roomId={roomId} onDateSelect={choose} onClose={() => setOpen(false)}>
+          <div className={styles.hint}>
+            <p role="status">{leaving ? "Now choose your check-out date" : arrival ? "Choose a day to start again" : "Choose your check-in date"}</p>
+            {arrival && <button type="button" onClick={clear}>Clear dates</button>}
+          </div>
+        </CalendarWindow>
       )}
     </div>
   );
@@ -190,6 +204,7 @@ const AmenityWindow = ({ amenity, onClose }) => (
 export default function RoomView({ room, amenities }) {
   const router = useRouter();
   const [openAmenity, setOpenAmenity] = useState(null);
+  const [showAll, setShowAll] = useState(false);
 
   const images = room ? [1, 2, 3, 4, 5].map((n) => room[`image${n}_url`]).filter(Boolean) : [];
   const show = useSlideshow(images.length, 3000);
@@ -219,13 +234,14 @@ export default function RoomView({ room, amenities }) {
     <div className="section pt-8 md:pt-12">
       <div className={styles.frame}>
         <div className={styles.page}>
-          {images.length > 0 && <Pictures images={images} show={show} />}
+          {images.length > 0 && <Pictures images={images} show={show} onOpen={() => setShowAll(true)} />}
           <Facts room={room} />
           <DatePanel roomId={room.id} onBook={book} />
           <Amenities amenities={amenities} onOpen={setOpenAmenity} />
           <Docs />
         </div>
       </div>
+      {showAll && <PhotoSlider images={images} start={2} onClose={() => setShowAll(false)} />}
       {openAmenity && <AmenityWindow amenity={openAmenity} onClose={() => setOpenAmenity(null)} />}
     </div>
   );

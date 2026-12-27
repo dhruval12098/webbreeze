@@ -15,7 +15,12 @@
 .picture { position: relative; overflow: hidden; border-radius: calc(3 * var(--t)); aspect-ratio: 170 / 121; }
 .main { grid-column: 1 / -1; aspect-ratio: 348 / 249; border-radius: calc(6 * var(--t)); }
 
+.more { cursor: pointer; }
+.more span { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); color: #fff; font-size: max(28px, 20 * var(--t)); font-weight: 600; transition: background-color 200ms; }
+.more:hover span { background: rgb(0 0 0 / 0.6); }
+
 .title { font-family: "Playfair Display"; font-style: italic; font-size: clamp(2.25rem, 11cqw, 4rem); line-height: 1.1; color: #000; }
+.title span { display: block; }
 .about { display: grid; gap: 1.25rem; margin-top: 1rem; }
 .about h2 { font-size: max(16px, 9.5 * var(--t)); font-weight: 600; color: #444; }
 .about p { font-size: max(16px, 9.5 * var(--t)); line-height: 1.3; font-weight: 300; color: #555; }
@@ -51,15 +56,18 @@ button.row:hover { color: #1f4d00; border-color: #1f4d00; }
   margin-top: 1.75rem;
   padding-inline: calc(7 * var(--t)) calc(6 * var(--t));
   border-radius: calc(4 * var(--t));
-  background: #1d1d1d;
+  background: #594b00;
   color: #fff;
   font-size: max(16px, 10 * var(--t));
   font-weight: 700;
   cursor: pointer;
   transition: background-color 200ms;
 }
-.book:hover { background: #1f4d00; }
+.book:hover { background: #453a00; }
 .book span { display: grid; place-items: center; width: calc(29 * var(--t)); aspect-ratio: 1; border-radius: 50%; background: #d9d9d9; color: #1d1d1d; }
+
+.hint { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; margin-top: 0.5rem; padding: 0.5rem 1rem; border-radius: 1rem; background: #fff; color: #1d1d1d; font-size: 0.875rem; font-weight: 600; }
+.hint button { min-height: 28px; font-weight: 400; text-decoration: underline; cursor: pointer; }
 
 .tab { width: 36%; min-width: 9rem; padding: calc(6 * var(--t)) calc(6.5 * var(--t)); border-radius: calc(6 * var(--t)) calc(6 * var(--t)) 0 0; background: #1f4d00; color: #fff; font-family: "Playfair Display"; font-size: max(18px, 10 * var(--t)); line-height: 1.1; font-weight: 500; }
 .box { display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--t)) 0.75rem; padding: calc(8 * var(--t)) calc(6 * var(--t)); border: 1px solid #dedede; border-radius: 0 calc(6 * var(--t)) calc(6 * var(--t)); }

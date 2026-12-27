@@ -1,0 +1,19 @@
+.window { width: 100vw; max-width: none; height: 100dvh; max-height: none; overflow: hidden; background: rgb(0 0 0 / 0.92); color: #fff; }
+.strip { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+.slide { position: relative; flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.slide img { padding: 4.5rem 1rem; }
+.count { position: absolute; top: 1.5rem; left: 1.25rem; font-family: "Plus Jakarta Sans"; font-size: 1rem; }
+.button { position: absolute; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: rgb(255 255 255 / 0.16); cursor: pointer; transition: background-color 200ms; }
+.button:hover { background: rgb(255 255 255 / 0.32); }
+.close { top: 0.75rem; right: 1rem; }
+.previous { left: 1rem; bottom: 0.75rem; }
+.next { right: 1rem; bottom: 0.75rem; }
+
+@media (min-width: 768px) {
+  .slide img { padding: 4.5rem 6rem; }
+  .previous, .next { bottom: calc(50% - 1.5rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip { scroll-behavior: auto; }
+}
