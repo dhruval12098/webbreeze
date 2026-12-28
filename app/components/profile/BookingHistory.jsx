@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
-import { Download } from 'lucide-react'; // Import the download icon
+import { Download } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { callApi, payForBooking } from '@/app/lib/checkout';
-import { CHECK_OUT_TIME, rupees } from '@/app/lib/booking-rules';
+import { CHECK_IN_TIME, CHECK_OUT_TIME, daysBetween, rupees, todayInIndia } from '@/app/lib/booking-rules';
+import { BUSINESS } from '@/app/lib/site';
+import styles from './profile.module.css';
 
 // What the guest needs to know about each booking, in words
 const statusText = (booking) => {
@@ -14,6 +17,52 @@ const statusText = (booking) => {
     return booking.cancel_reason === 'expired' ? 'Not paid in time' : 'Cancelled';
   }
   return booking.booking_status.charAt(0).toUpperCase() + booking.booking_status.slice(1);
+};
+
+const day = (date) => new Date(date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const time = (moment) => new Date(moment).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+const Booking = ({ booking, paying, onPay, onReceipt }) => {
+  const number = booking.id.substring(0, 8);
+  const nights = daysBetween(booking.check_in_date, booking.check_out_date);
+  const receipt = booking.payment_status === 'success'; // only for bookings that were paid
+  const lapsed = booking.booking_status === 'pending' && !booking.can_pay;
+
+  return (
+    <article className={`${styles.box} ${styles.booking}`}>
+      <div className={styles.top}>
+        <div>
+          <h3>{booking.room_name}</h3>
+          <p>Booking #{number}, made on {new Date(booking.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+        </div>
+        <p className={styles.state} data-state={lapsed ? 'cancelled' : booking.booking_status}>{statusText(booking)}</p>
+      </div>
+      <dl className={styles.facts}>
+        <div><dt>Check-in</dt><dd>{day(booking.check_in_date)}<span>From {booking.check_in_time || CHECK_IN_TIME}</span></dd></div>
+        <div><dt>Check-out</dt><dd>{day(booking.check_out_date)}<span>By {CHECK_OUT_TIME}</span></dd></div>
+        <div><dt>Nights</dt><dd>{nights}</dd></div>
+        <div><dt>Guests</dt><dd>{booking.total_guests}</dd></div>
+        <div><dt>Total</dt><dd>{rupees(booking.total_amount)}</dd></div>
+      </dl>
+      {booking.special_requests && <p className={styles.wish}><b>Special requests:</b> {booking.special_requests}</p>}
+      {(booking.can_pay || receipt) && (
+        <div className={styles.actions}>
+          {booking.can_pay && (
+            <>
+              {booking.hold_expires_at && <p>Please pay by {time(booking.hold_expires_at)} to keep these dates.</p>}
+              <button type="button" onClick={onPay} disabled={paying} className={`${styles.button} ${styles.main}`}>Complete Payment</button>
+            </>
+          )}
+          {receipt && booking.booking_status !== 'cancelled' && <p>Paid</p>}
+          {receipt && (
+            <button type="button" aria-label={`Download the receipt of booking ${number}`} onClick={onReceipt} className={styles.button}>
+              <Download size={16} aria-hidden /> Receipt
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
 };
 
 const BookingHistory = () => {
@@ -54,105 +103,44 @@ const BookingHistory = () => {
     if (payment.status === 'checking') toast.info('We are checking your payment. Please do not pay again. We email you as soon as the booking is confirmed.', { autoClose: false });
   };
 
-  if (loading) {
-    return (
-      <div className="p-4 sm:p-6">
-        <p className="text-sm sm:text-base">Loading your bookings...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="p-4 sm:p-6">
-        <p className="text-red-700 text-sm sm:text-base">{error}</p>
-      </div>
-    );
-  }
+  if (loading) return <p role="status">Loading your bookings...</p>;
+  if (error) return <p role="alert" className={`${styles.box} ${styles.error}`}>{error}</p>;
 
   if (bookings.length === 0) {
     return (
-      <div className="p-4 sm:p-6">
-        <h2 className="text-lg sm:text-xl font-semibold mb-3 sm:mb-4" style={{ color: "#173A00" }}>Your Booking History</h2>
-        <p className="text-sm sm:text-base">You haven&apos;t made any bookings yet.</p>
+      <div className={`${styles.box} ${styles.empty}`}>
+        <h2>You have no bookings yet</h2>
+        <p>When you book a stay, you find its dates, payment and receipt here.</p>
+        <Link href="/room" className={`${styles.button} ${styles.main}`}>See the room</Link>
       </div>
     );
   }
 
+  const today = todayInIndia();
+  const ahead = (b) => b.check_out_date >= today && (b.booking_status === 'confirmed' || b.can_pay);
+  // First what still has to be paid, because its dates are only held for a short time
+  const groups = [
+    ['Upcoming stays', bookings.filter(ahead).sort((a, b) => b.can_pay - a.can_pay || a.check_in_date.localeCompare(b.check_in_date))],
+    ['Past and cancelled', bookings.filter((b) => !ahead(b))],
+  ];
+
   return (
-    <div className="p-4 sm:p-6">
-      <h2 className="text-lg sm:text-xl font-semibold mb-3 sm:mb-4" style={{ color: "#173A00" }}>Your Booking History</h2>
-      <div className="space-y-4">
-        {bookings.map((booking) => (
-          <div 
-            key={booking.id} 
-            className="border border-[#594B00]/20 rounded-lg p-3 sm:p-4 bg-white shadow-sm"
-          >
-            <div className="flex flex-col sm:flex-row justify-between gap-3 sm:gap-0">
-              <div className="flex-1">
-                <h3 className="font-medium text-base" style={{ color: "#173A00" }}>
-                  Booking #{booking.id.substring(0, 8)}
-                </h3>
-                <p className="text-xs sm:text-sm mt-1" style={{ color: "#173A00" }}>
-                  <span className="font-medium">Check-in:</span> {new Date(booking.check_in_date).toLocaleDateString('en-GB')}
-                </p>
-                <p className="text-xs sm:text-sm" style={{ color: "#173A00" }}>
-                  <span className="font-medium">Check-out:</span> {new Date(booking.check_out_date).toLocaleDateString('en-GB')} at {CHECK_OUT_TIME}
-                </p>
-                <p className="text-xs sm:text-sm" style={{ color: "#173A00" }}>
-                  <span className="font-medium">Guests:</span> {booking.total_guests}
-                </p>
-                <p className="text-xs sm:text-sm" style={{ color: "#173A00" }}>
-                  <span className="font-medium">Total:</span> {rupees(booking.total_amount)}
-                </p>
-                <p className="text-xs sm:text-sm font-medium" style={{ 
-                  color: booking.booking_status === 'confirmed' ? '#15803d' : 
-                         booking.booking_status === 'pending' ? '#b45309' : 
-                         booking.booking_status === 'cancelled' ? '#b91c1c' : '#4b5563' 
-                }}>
-                  Status: {statusText(booking)}
-                </p>
-              </div>
-              <div className="text-left sm:text-right">
-                <p className="text-xs sm:text-sm text-gray-600">
-                  Booked on: {new Date(booking.created_at).toLocaleDateString('en-GB')}
-                </p>
-                {/* Download Receipt Button, only for bookings that were paid */}
-                {booking.payment_status === 'success' && <button
-                  type="button"
-                  aria-label={`Download the receipt of booking ${booking.id.substring(0, 8)}`}
-                  onClick={() => handleDownloadReceipt(booking)}
-                  className="mt-2 flex items-center justify-center sm:justify-start gap-1 px-2 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm bg-[#594B00] text-white rounded hover:bg-[#473B00] transition-colors w-full sm:w-auto"
-                  title="Download Receipt"
-                >
-                  <Download size={12} className="sm:size-3" />
-                  <span className="text-xs sm:text-sm">Receipt</span>
-                </button>}
-                
-                {/* Complete Payment Button for Pending Bookings */}
-                {booking.can_pay && (
-                  <button
-                    onClick={() => handleCompletePayment(booking)}
-                    disabled={payingId !== null}
-                    className="mt-2 flex items-center justify-center sm:justify-start gap-1 px-2 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm bg-green-700 text-white rounded hover:bg-green-800 transition-colors w-full sm:w-auto"
-                    title="Complete Payment"
-                  >
-                    Complete Payment
-                  </button>
-                )}
-              </div>
-            </div>
-            {booking.special_requests && (
-              <div className="mt-2 pt-2 border-t border-gray-200">
-                <p className="text-xs sm:text-sm" style={{ color: "#173A00" }}>
-                  <span className="font-medium">Special Requests:</span> {booking.special_requests}
-                </p>
-              </div>
-            )}
+    <>
+      {groups.map(([title, list]) => list.length > 0 && (
+        <section key={title} className={styles.group}>
+          <h2>{title}</h2>
+          <div className={styles.list}>
+            {list.map((booking) => (
+              <Booking key={booking.id} booking={booking} paying={payingId !== null} onPay={() => handleCompletePayment(booking)} onReceipt={() => handleDownloadReceipt(booking)} />
+            ))}
           </div>
-        ))}
-      </div>
-    </div>
+        </section>
+      ))}
+      <p className={styles.note}>
+        To change or cancel a booking, write to <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a> with your booking number.
+        Our <Link href="/cancellation">Cancellation Policy</Link> says what is refunded.
+      </p>
+    </>
   );
 };
 

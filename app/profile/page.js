@@ -1,18 +1,21 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { LogOut } from "lucide-react";
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/app/context/AuthContext';
 import { callApi } from '@/app/lib/checkout';
 import BookingHistory from '../components/profile/BookingHistory';
-import AccountSecurity from '../components/profile/AccountSecurity';
+import AccountSecurity, { ConfirmEmail } from '../components/profile/AccountSecurity';
 import YourData from '../components/profile/YourData';
+import styles from '../components/profile/profile.module.css';
+
+const TABS = [['bookings', 'Bookings'], ['account', 'Account']];
 
 const Page = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('profile');
+  const [activeTab, setActiveTab] = useState('bookings');
   const router = useRouter();
   const { user, logout, updateUser, loading: authLoading, isAdminAuthenticated, isUserAuthenticated } = useAuth();
 
@@ -63,131 +66,49 @@ const Page = () => {
   // Show loading while either auth or profile data is loading
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center font-plus-jakarta-sans">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-black">Loading your profile...</p>
-        </div>
+      <div className={styles.wait} role="status">
+        <div />
+        <p>Loading your profile...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center font-plus-jakarta-sans">
-        <div className="text-center p-8 bg-white rounded-lg shadow-md max-w-md">
-          <p className="text-red-600 mb-4">Error: {error}</p>
-          <button 
-            onClick={() => router.push('/login')}
-            className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition"
-          >
-            Go to Login
-          </button>
-        </div>
+      <div className={styles.wait}>
+        <p role="alert">{error}</p>
+        <button type="button" onClick={() => router.push('/login')} className={`${styles.button} ${styles.main}`}>Go to Login</button>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#FFFBE6] to-white font-plus-jakarta-sans">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {/* Header Section */}
-        <div className="bg-white p-4 sm:p-6 mb-6 sm:mb-8 border border-[#594B00]/30 rounded-xl">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#173A00] mb-1 sm:mb-2">My Profile</h1>
-              <p className="text-[#594B00] text-sm sm:text-base">Manage your account information and preferences</p>
-            </div>
-            <button 
-              onClick={handleLogout}
-              className="flex items-center justify-center gap-2 px-4 py-2 sm:px-6 sm:py-3 bg-[#594B00] text-white rounded-lg sm:rounded-xl hover:bg-[#173A00] transition-colors w-full sm:w-auto"
-            >
-              <LogOut size={16} className="sm:size-5" />
-              <span className="text-sm sm:text-base">Logout</span>
-            </button>
+    <div className="section">
+      <div className={styles.page}>
+        <header className={styles.head}>
+          <span className={styles.initial} aria-hidden>{(user?.name || user?.email || 'G').charAt(0).toUpperCase()}</span>
+          <div className={styles.who}>
+            <h1>{user?.name || 'Your profile'}</h1>
+            <p>{user?.email}</p>
           </div>
+          <button type="button" onClick={handleLogout} className={styles.button}>
+            <LogOut size={16} aria-hidden /> Logout
+          </button>
+        </header>
+
+        <div className={styles.tabs}>
+          {TABS.map(([tab, name]) => (
+            <button key={tab} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>{name}</button>
+          ))}
         </div>
 
-        {/* Tabs */}
-        <div className="bg-white p-2 mb-4 sm:mb-6 border border-[#594B00]/30 rounded-lg sm:rounded-xl overflow-x-auto">
-          <div className="flex space-x-1 sm:space-x-2 min-w-max">
-            {['profile', 'bookings'].map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                aria-pressed={activeTab === tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-3 py-1.5 sm:px-6 sm:py-2 rounded-md sm:rounded-lg transition-colors capitalize text-sm sm:text-base whitespace-nowrap ${activeTab === tab 
-                  ? 'bg-[#594B00] text-white' 
-                  : 'text-[#594B00] hover:bg-[#FFFBE6]'}`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tab Content */}
-        <div className="bg-white p-4 sm:p-6 border border-[#594B00]/30 rounded-xl">
-          {activeTab === 'profile' && (
-            <div className="space-y-4 sm:space-y-6">
-              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 mb-4 sm:mb-6">
-                <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-[#594B00] to-[#173A00] rounded-full flex items-center justify-center text-white text-xl sm:text-2xl font-bold">
-                  {user?.name?.charAt(0) || 'U'}
-                </div>
-                <div className="text-center sm:text-left">
-                  <h2 className="text-lg sm:text-xl font-semibold text-[#173A00]">{user?.name || "User"}</h2>
-                  <p className="text-[#594B00] text-sm sm:text-base">{user?.email}</p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4">
-                  <div>
-                    <p className="block text-xs sm:text-sm font-semibold text-[#173A00] mb-1">Full Name</p>
-                    <p className="p-2 sm:p-3 bg-[#FFFBE6] rounded-lg border border-[#594B00]/30 text-sm sm:text-base">{user?.name || "N/A"}</p>
-                  </div>
-                  <div>
-                    <p className="block text-xs sm:text-sm font-semibold text-[#173A00] mb-1">Email Address</p>
-                    <p className="p-2 sm:p-3 bg-[#FFFBE6] rounded-lg border border-[#594B00]/30 text-sm sm:text-base">{user?.email || "N/A"}</p>
-                  </div>
-                </div>
-                
-                <div className="grid grid-cols-1 gap-4">
-                  <div>
-                    <p className="block text-xs sm:text-sm font-semibold text-[#173A00] mb-1">User ID</p>
-                    <p className="p-2 sm:p-3 bg-[#FFFBE6] rounded-lg border border-[#594B00]/30 font-mono text-xs sm:text-sm">{user?.id || "N/A"}</p>
-                  </div>
-                  <div>
-                    <p className="block text-xs sm:text-sm font-semibold text-[#173A00] mb-1">Member Since</p>
-                    <p className="p-2 sm:p-3 bg-[#FFFBE6] rounded-lg border border-[#594B00]/30 text-sm sm:text-base">
-                      {user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { 
-                        year: 'numeric', 
-                        month: 'long', 
-                        day: 'numeric' 
-                      }) : "N/A"}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="block text-xs sm:text-sm font-semibold text-[#173A00] mb-1">Account Status</p>
-                  <div className="p-2 sm:p-3 bg-green-50 rounded-lg border border-green-200">
-                    <span className="text-green-700 font-medium text-sm sm:text-base">Active</span>
-                  </div>
-                </div>
-
-                <AccountSecurity />
-                <YourData />
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'bookings' && (
-            <BookingHistory />
-          )}
-
-        </div>
+        <ConfirmEmail />
+        {activeTab === 'bookings' ? <BookingHistory /> : (
+          <>
+            <AccountSecurity />
+            <YourData />
+          </>
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,89 @@
+/* The same look as the room page */
+.page { max-width: 1040px; margin-inline: auto; padding-block: 2.5rem 5rem; font-family: "Plus Jakarta Sans"; font-size: 0.9375rem; line-height: 1.55; color: #3a3a34; }
+.wait { display: grid; place-content: center; justify-items: center; gap: 1rem; min-height: 60vh; padding: 2rem; text-align: center; font-family: "Plus Jakarta Sans"; color: #3a3a34; }
+.wait > div { width: 2.25rem; height: 2.25rem; border: 2px solid #dcd9cd; border-top-color: #1f4d00; border-radius: 50%; animation: turn 0.9s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.25rem; }
+.initial { display: grid; place-items: center; flex: none; width: 3.75rem; height: 3.75rem; border-radius: 50%; background: #1f4d00; color: #fff; font-size: 1.5rem; font-weight: 600; }
+.who { flex: 1; min-width: 0; }
+.who h1 { font-family: "Playfair Display"; font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem); line-height: 1.2; font-weight: 600; color: #1f1f1b; overflow-wrap: anywhere; }
+.who p { margin-top: 0.125rem; font-size: 0.875rem; color: #6b6b63; overflow-wrap: anywhere; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.5rem 1.125rem; border: 1px solid #cfccc0; border-radius: 0.625rem; background: #fff; color: #1f1f1b; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 200ms, border-color 200ms; }
+.button:hover { background: #f7f6f1; border-color: #a9a699; }
+.button:disabled { opacity: 0.6; cursor: default; }
+.main { border-color: #594b00; background: #594b00; color: #fff; }
+.main:hover { border-color: #453a00; background: #453a00; }
+
+.tabs { display: flex; gap: 2rem; margin-block: 2rem; border-bottom: 1px solid #e6e4dc; }
+.tabs button { min-height: 2.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent; font-weight: 600; color: #6b6b63; cursor: pointer; }
+.tabs button:hover { color: #1f1f1b; }
+.tabs button[aria-pressed="true"] { border-color: #1f4d00; color: #1f4d00; }
+
+.group + .group { margin-top: 2.5rem; }
+.group > h2 { margin-bottom: 1rem; font-family: "Playfair Display"; font-size: 1.375rem; line-height: 1.3; font-weight: 600; color: #1f4d00; }
+.box { border: 1px solid #e6e4dc; border-radius: 1rem; background: #fff; }
+.box a, .note a { font-weight: 600; color: #1f4d00; text-decoration: underline; text-decoration-color: #a9bf9c; text-underline-offset: 4px; }
+
+/* Bookings */
+.list { display: grid; gap: 1rem; }
+.booking { overflow: hidden; }
+.top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; padding: 1.25rem 1.5rem 0; }
+.top h3 { font-size: 1.0625rem; font-weight: 700; color: #1f1f1b; }
+.top p { font-size: 0.8125rem; color: #6b6b63; }
+.top .state { padding: 0.25rem 0.75rem; border-radius: 1rem; background: #efeee8; font-weight: 600; color: #4a4a43; }
+.top .state[data-state="confirmed"] { background: #e8f1e3; color: #1f4d00; }
+.top .state[data-state="pending"] { background: #fff1d6; color: #7a4a00; }
+.top .state[data-state="cancelled"] { background: #fdecea; color: #a11c12; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1.25rem 1.5rem; }
+.facts dt { font-size: 0.8125rem; color: #6b6b63; }
+.facts dd { font-weight: 600; color: #1f1f1b; }
+.facts dd span { display: block; font-size: 0.8125rem; font-weight: 500; color: #6b6b63; }
+.wish { padding: 0 1.5rem 1.25rem; font-size: 0.875rem; overflow-wrap: anywhere; }
+.wish b { font-weight: 600; color: #1f1f1b; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; padding: 0.875rem 1.5rem; border-top: 1px solid #e6e4dc; background: #fbfaf6; font-size: 0.875rem; }
+.actions .button { margin-left: auto; }
+.empty { display: grid; justify-items: center; gap: 0.5rem; padding: 3rem 1.5rem; text-align: center; }
+.empty h2 { font-size: 1.0625rem; font-weight: 700; color: #1f1f1b; }
+.empty .button { margin-top: 0.75rem; color: #fff; text-decoration: none; }
+.note { margin-top: 1.5rem; font-size: 0.875rem; color: #6b6b63; }
+.error { padding: 1.25rem 1.5rem; color: #a11c12; }
+
+/* Account */
+.row { padding: 1rem 1.5rem; }
+.row + .row, .row + details, details + .row, .box > details + details { border-top: 1px solid #e6e4dc; }
+.row, .box summary { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 1rem; }
+.box summary { padding: 1rem 1.5rem; cursor: pointer; list-style: none; }
+.box summary::-webkit-details-marker { display: none; }
+.box summary:hover { background: #fbfaf6; }
+.name { grid-column: 1; font-size: 0.8125rem; color: #6b6b63; }
+.value { grid-column: 1; min-width: 0; font-weight: 600; color: #1f1f1b; overflow-wrap: anywhere; }
+.change { grid-column: 2; grid-row: 1 / span 2; font-size: 0.875rem; font-weight: 600; color: #1f4d00; text-decoration: underline; text-decoration-color: #a9bf9c; text-underline-offset: 4px; }
+.change::before { content: "Change"; }
+details[open] .change::before { content: "Close"; }
+.box form { display: grid; justify-items: start; gap: 1rem; max-width: 27rem; padding: 0.5rem 1.5rem 1.5rem; }
+.box form > :not(button) { width: 100%; }
+.warning { display: grid; justify-items: start; gap: 0.5rem; margin-bottom: 2rem; padding: 1rem 1.5rem; border: 1px solid #f0d9a4; border-radius: 1rem; background: #fff8e8; }
+.warning button { min-height: 1.75rem; font-weight: 600; color: #1f1f1b; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.data { display: grid; gap: 1rem; padding: 1.25rem 1.5rem; }
+.data > p { max-width: 42rem; }
+.data > div { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.data > div a { color: #1f1f1b; text-decoration: none; }
+
+@media (min-width: 768px) {
+  .facts { grid-template-columns: 1.4fr 1.4fr 0.8fr 0.8fr 1fr; }
+  .row, .box summary { grid-template-columns: 12rem 1fr auto; }
+  .row .value, .box summary .value { grid-column: 2; }
+  .change { grid-column: 3; grid-row: 1; }
+  .box form { margin-left: 13rem; }
+}
+
+@media (max-width: 480px) {
+  .head { gap: 0.75rem; }
+  .head > .button { padding-inline: 0.75rem; }
+  .initial { width: 3rem; height: 3rem; font-size: 1.25rem; }
+  .who p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* the Account tab shows it in full */
+  .actions .main { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .wait > div { animation-duration: 3s; } }
